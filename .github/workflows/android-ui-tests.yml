@@ -44,7 +44,8 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back simulated
+          emulator-boot-timeout: 300
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           script: |
             ./gradlew :app:connectedFossDebugAndroidTest --no-daemon --stacktrace
             ./gradlew :app:installFossDebug :app:installFossDebugAndroidTest --no-daemon
