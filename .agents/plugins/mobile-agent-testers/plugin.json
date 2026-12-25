@@ -1,0 +1,18 @@
+{
+  "name": "mobile-agent-testers",
+  "displayName": "Mobile Agent Testers",
+  "description": "Set up and run parallel AI persona testers on Android emulators and iOS Simulators via GitHub Actions with encrypted reports.",
+  "logo": "assets/logo.svg",
+  "version": "0.3.1",
+  "author": {
+    "name": "Pierre Raffalli",
+    "url": "https://www.linkedin.com/in/pierre-raffalli/"
+  },
+  "homepage": "https://github.com/pierridotite/mobile-agent-testers",
+  "repository": "https://github.com/pierridotite/mobile-agent-testers",
+  "suggestedPrompts": [
+    "Set up mobile-agent-testers for Scene Capture (io.scenecapture.app.foss)",
+    "Draft an AGENT_BRIEF.md and select Android personas for Scene Capture",
+    "Triage a mobile-agent-testers SUMMARY.md report for Scene Capture"
+  ]
+}
