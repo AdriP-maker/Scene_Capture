@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "kind": "camera",
+  "id": "test.wrong-format",
+  "brand": "Test",
+  "model": "Mismatch Body",
+  "mount": "canon.rf",
+  "sensor": {
+    "format": "full-frame",
+    "widthMm": 17.3,
+    "heightMm": 13.0
+  },
+  "meta": {
+    "verification": "community",
+    "sources": [
+      { "url": "https://example.com/cam", "retrieved": "2026-12-25" }
+    ]
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scenecapture.io/schema/v1/lens.schema.json",
+  "title": "Lens Specification (v1)",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "kind",
+    "id",
+    "brand",
+    "model",
+    "mounts",
+    "coverage",
+    "type",
+    "projection",
+    "focalLengthMm",
+    "maxAperture",
+    "minFocusDistanceM",
+    "meta"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "kind": { "const": "lens" },
+    "id": { "$ref": "common.schema.json#/$defs/id" },
+    "brand": { "type": "string", "minLength": 1 },
+    "model": { "type": "string", "minLength": 1 },
+    "aliases": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "mounts": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "common.schema.json#/$defs/id" }
+    },
+    "coverage": { "$ref": "common.schema.json#/$defs/sensorFormat" },
+    "type": { "enum": ["prime", "zoom"] },
+    "projection": { "$ref": "common.schema.json#/$defs/projection" },
+    "anamorphicSqueeze": {
+      "type": "number",
+      "minimum": 1.0,
+      "maximum": 2.5,
+      "default": 1.0
+    },
+    "focalLengthMm": {
+      "type": "object",
+      "required": ["min", "max"],
+      "properties": {
+        "min": { "$ref": "common.schema.json#/$defs/positiveMm" },
+        "max": { "$ref": "common.schema.json#/$defs/positiveMm" }
+      },
+      "additionalProperties": false
+    },
+    "maxAperture": {
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0.7,
+          "maximum": 64
+        },
+        {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": ["focalMm", "fNumber"],
+            "properties": {
+              "focalMm": { "$ref": "common.schema.json#/$defs/positiveMm" },
+              "fNumber": { "type": "number", "minimum": 0.7, "maximum": 64 }
+            },
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "minAperture": {
+      "type": ["number", "null"],
+      "minimum": 1,
+      "maximum": 128
+    },
+    "tStop": {
+      "type": ["number", "null"],
+      "minimum": 0.7,
+      "maximum": 64
+    },
+    "minFocusDistanceM": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 100
+    },
+    "maxMagnification": {
+      "type": ["number", "null"],
+      "exclusiveMinimum": 0,
+      "maximum": 20
+    },
+    "apertureBlades": {
+      "type": ["integer", "null"],
+      "minimum": 3,
+      "maximum": 24
+    },
+    "bladesRounded": { "type": ["boolean", "null"] },
+    "opticalStabilization": { "type": "boolean" },
+    "meta": { "$ref": "common.schema.json#/$defs/meta" }
+  },
+  "additionalProperties": false
+}

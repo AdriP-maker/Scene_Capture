@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "kind": "mount",
+  "id": "m42.m42",
+  "name": "M42 Screw Mount",
+  "flangeDistanceMm": 45.46,
+  "throatDiameterMm": 42.0,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/wiki/M42_lens_mount",
+        "retrieved": "2026-12-25"
+      }
+    ]
+  }
+}

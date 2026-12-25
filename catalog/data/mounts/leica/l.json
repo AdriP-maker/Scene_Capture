@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "kind": "mount",
+  "id": "leica.l",
+  "name": "L-Mount",
+  "brand": "Leica / Panasonic / Sigma",
+  "flangeDistanceMm": 20.0,
+  "throatDiameterMm": 51.6,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/wiki/L-Mount_Alliance",
+        "retrieved": "2026-12-25"
+      }
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "kind": "lens",
+  "id": "sony.fe-24-70mm-f2.8-gm-ii",
+  "brand": "Sony",
+  "model": "FE 24-70mm F2.8 GM II",
+  "aliases": ["SEL2470GM2"],
+  "mounts": ["sony.e"],
+  "coverage": "full-frame",
+  "type": "zoom",
+  "projection": "rectilinear",
+  "anamorphicSqueeze": 1.0,
+  "focalLengthMm": { "min": 24, "max": 70 },
+  "maxAperture": 2.8,
+  "minAperture": 22,
+  "minFocusDistanceM": 0.21,
+  "maxMagnification": 0.32,
+  "apertureBlades": 11,
+  "bladesRounded": true,
+  "opticalStabilization": false,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://electronics.sony.com/imaging/lenses/all-e-mount/p/sel2470gm2",
+        "retrieved": "2026-12-25"
+      }
+    ]
+  }
+}

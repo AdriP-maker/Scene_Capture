@@ -1,0 +1,33 @@
+name: Nueva cámara
+description: Proponer un cuerpo de cámara para el catálogo abierto (CC BY-SA 4.0)
+title: "[Catalog] Cámara: "
+labels: ["catalog", "camera"]
+body:
+  - type: input
+    id: brand_model
+    attributes:
+      label: Marca y modelo exacto
+      placeholder: "Ej. Canon EOS R100"
+    validations:
+      required: true
+  - type: input
+    id: mount
+    attributes:
+      label: Montura
+      placeholder: "Ej. canon.rf"
+    validations:
+      required: true
+  - type: input
+    id: sensor
+    attributes:
+      label: Tamaño de sensor (mm) y formato
+      placeholder: "Ej. 22.3 x 14.9 mm (aps-c)"
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Fuente oficial (URL https:// del fabricante)
+      placeholder: "https://..."
+    validations:
+      required: true

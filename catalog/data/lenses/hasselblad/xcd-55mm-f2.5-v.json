@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "kind": "lens",
+  "id": "hasselblad.xcd-55mm-f2.5-v",
+  "brand": "Hasselblad",
+  "model": "XCD 2,5/55V",
+  "mounts": ["hasselblad.xcd"],
+  "coverage": "medium-44x33",
+  "type": "prime",
+  "projection": "rectilinear",
+  "anamorphicSqueeze": 1.0,
+  "focalLengthMm": { "min": 55, "max": 55 },
+  "maxAperture": 2.5,
+  "minAperture": 32,
+  "minFocusDistanceM": 0.45,
+  "maxMagnification": 0.16,
+  "apertureBlades": null,
+  "bladesRounded": null,
+  "opticalStabilization": false,
+  "meta": {
+    "verification": "community",
+    "notes": "Integrated central leaf shutter; Hasselblad does not publish a separate iris diaphragm blade count.",
+    "sources": [
+      {
+        "url": "https://www.hasselblad.com/x-system/lenses/xcd-55v/",
+        "retrieved": "2026-12-25"
+      }
+    ]
+  }
+}

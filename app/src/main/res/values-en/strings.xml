@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Scene Capture</string>
+    <string name="nav_visor">Viewfinder</string>
+    <string name="nav_optics">Optics</string>
+    <string name="nav_meter">Meter</string>
+    <string name="nav_gear">Gear</string>
+
+    <string name="action_grant_camera">Grant camera</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_resume_camera">Resume camera</string>
+    <string name="action_export_bundle">Export .scbundle</string>
+    <string name="action_import_bundle">Import .scbundle</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_activate">Activate</string>
+
+    <string name="visor_thermal_paused">Camera paused due to critical temperature. Wait for the device to cool down.</string>
+    <string name="visor_simulated_canvas">Simulated preview (no active Camera2 feed)</string>
+    <string name="visor_fov_exceeded">Exceeds hardware angle: missing %1$.1f° H / %2$.1f° V</string>
+    <string name="visor_lens_unlocked">Lens unlocked by OS — calculations paused</string>
+    <string name="visor_lock_auto">Auto</string>
+    <string name="visor_controls_toggle">Controls</string>
+    <string name="visor_safe_zones">Safe zones</string>
+    <string name="visor_spot">Spot</string>
+    <string name="visor_guide">Guide</string>
+    <string name="visor_aspect">Aspect</string>
+    <string name="visor_level_ok">LEVEL</string>
+
+    <string name="guide_none">None</string>
+    <string name="guide_thirds">Thirds</string>
+    <string name="guide_golden">Golden</string>
+    <string name="guide_diagonals">Diagonals</string>
+    <string name="guide_center">Crosshair</string>
+
+    <string name="aspect_native">Native</string>
+
+    <string name="optics_title">Simulated gear (offline)</string>
+    <string name="optics_coc_label">CoC criterion</string>
+    <string name="optics_coc_standard">Standard (d/1500)</string>
+    <string name="optics_coc_zeiss">Zeiss (d/1730)</string>
+    <string name="optics_bg_distance">Background distance: %1$.1f m</string>
+    <string name="optics_blur_disk">Background blur disk on sensor</string>
+    <string name="optics_subject_est">Subject height distance estimator</string>
+    <string name="optics_diffraction_warn">Diffraction warning: Airy disk (%1$.1f µm) &gt; CoC (%2$.1f µm)</string>
+
+    <string name="meter_title">Light meter (direct mode)</string>
+    <string name="meter_live_source">Live (physical sensor)</string>
+    <string name="meter_manual_source">Manual EV100</string>
+    <string name="meter_spot_toggle">Spot metering (12%)</string>
+    <string name="meter_mode_p">Program (P)</string>
+    <string name="meter_mode_av">Aperture Priority (Av)</string>
+    <string name="meter_mode_tv">Shutter Priority (Tv)</string>
+    <string name="meter_out_of_range">Scene exceeds native body range (%1$+.1f EV)</string>
+    <string name="meter_reflected_note" formatted="false">Reflected light metering. Use an 18% gray card for best accuracy; per-phone calibration arrives in v1.0.</string>
+
+    <string name="gear_tab_kits">Kits</string>
+    <string name="gear_tab_cameras">Cameras</string>
+    <string name="gear_tab_lenses">Lenses</string>
+    <string name="gear_tab_adapters">Adapters</string>
+    <string name="gear_tab_hardware">Hardware</string>
+    <string name="gear_new_kit">New kit</string>
+    <string name="gear_new_camera">New camera / override</string>
+    <string name="gear_new_lens">New lens</string>
+    <string name="gear_new_adapter">New adapter</string>
+    <string name="gear_user_badge">LOCAL</string>
+    <string name="gear_import_ok">Imported: %1$d item(s)</string>
+    <string name="gear_export_ok">Bundle exported successfully</string>
+    <string name="gear_thermal_title">Thermal governor</string>
+    <string name="gear_no_back_lenses">No accessible rear cameras were detected in this environment.</string>
+</resources>

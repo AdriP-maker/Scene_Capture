@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "kind": "camera",
+  "id": "panasonic.lumix-g9-ii",
+  "brand": "Panasonic",
+  "model": "Lumix G9II",
+  "aliases": ["DC-G9M2", "G9 II"],
+  "releaseYear": 2023,
+  "mount": "mft.mft",
+  "sensor": {
+    "format": "mft",
+    "widthMm": 17.3,
+    "heightMm": 13.0,
+    "resolutionPx": {
+      "w": 5776,
+      "h": 4336
+    }
+  },
+  "iso": {
+    "nativeMin": 100,
+    "nativeMax": 25600,
+    "extendedMin": 50,
+    "extendedMax": 25600
+  },
+  "shutter": {
+    "mechanicalFastestS": 0.000125,
+    "electronicFastestS": 0.00003125,
+    "slowestS": 60
+  },
+  "exposureStepEv": 0.3333,
+  "ibis": true,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://shop.panasonic.com/products/lumix-g9ii-mirrorless-camera-dc-g9m2",
+        "retrieved": "2026-12-25",
+        "note": "Micro Four Thirds 17.3x13.0 mm, 25.2 MP"
+      }
+    ]
+  }
+}

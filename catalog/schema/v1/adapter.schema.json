@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scenecapture.io/schema/v1/adapter.schema.json",
+  "title": "Lens Mount Adapter Specification (v1)",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "kind",
+    "id",
+    "brand",
+    "model",
+    "lensMount",
+    "bodyMount",
+    "type",
+    "opticalFactor",
+    "electronic",
+    "meta"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "kind": { "const": "adapter" },
+    "id": { "$ref": "common.schema.json#/$defs/id" },
+    "brand": { "type": "string", "minLength": 1 },
+    "model": { "type": "string", "minLength": 1 },
+    "lensMount": { "$ref": "common.schema.json#/$defs/id" },
+    "bodyMount": { "$ref": "common.schema.json#/$defs/id" },
+    "type": {
+      "enum": ["mechanical", "electronic", "focal-reducer", "teleconverter"]
+    },
+    "opticalFactor": {
+      "type": "number",
+      "minimum": 0.5,
+      "maximum": 3.0
+    },
+    "lightLossEv": {
+      "type": ["number", "null"],
+      "minimum": -4.0,
+      "maximum": 4.0
+    },
+    "electronic": { "type": "boolean" },
+    "meta": { "$ref": "common.schema.json#/$defs/meta" }
+  },
+  "additionalProperties": false
+}

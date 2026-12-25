@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "kind": "lens",
+  "id": "nikon.nikkor-z-50mm-f1.8-s",
+  "brand": "Nikon",
+  "model": "NIKKOR Z 50mm f/1.8 S",
+  "mounts": ["nikon.z"],
+  "coverage": "full-frame",
+  "type": "prime",
+  "projection": "rectilinear",
+  "anamorphicSqueeze": 1.0,
+  "focalLengthMm": { "min": 50, "max": 50 },
+  "maxAperture": 1.8,
+  "minAperture": 16,
+  "minFocusDistanceM": 0.40,
+  "maxMagnification": 0.15,
+  "apertureBlades": 9,
+  "bladesRounded": true,
+  "opticalStabilization": false,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://imaging.nikon.com/imaging/lineup/lens/z-mount/z_50mmf18s/",
+        "retrieved": "2026-12-25"
+      }
+    ]
+  }
+}

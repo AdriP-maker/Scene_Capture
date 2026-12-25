@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "kind": "phone-calibration",
+  "id": "google.pixel-9-pro-main",
+  "device": {
+    "manufacturer": "Google",
+    "model": "Pixel 9 Pro",
+    "buildModel": "caiman"
+  },
+  "lensSignature": {
+    "focalMm": 6.9,
+    "sensorWidthMm": 9.8,
+    "sensorHeightMm": 7.4,
+    "tolerance": 0.05
+  },
+  "meter": {
+    "slope": 1.0,
+    "interceptEv": -0.33,
+    "samples": 12,
+    "rSquared": 0.996,
+    "reference": "Sekonic L-858D (reflejada, 1°)",
+    "conditions": "carta gris 18 %, 5600 K (VALORES ILUSTRATIVOS DE EJEMPLO)"
+  },
+  "fov": {
+    "measuredHfovDeg": 68.9,
+    "method": "tablero 9x6 a 2 m"
+  },
+  "focusDistance": {
+    "table": [
+      { "diopters": 0.5, "meters": 2.05 },
+      { "diopters": 2.0, "meters": 0.49 }
+    ]
+  },
+  "meta": {
+    "verification": "example",
+    "notes": "Archivo semilla ilustrativo. No usar en campo sin calibrar el dispositivo real.",
+    "sources": [
+      {
+        "url": "https://scenecapture.io/docs/calibration-example",
+        "retrieved": "2026-12-25",
+        "note": "Illustrative schema example only"
+      }
+    ]
+  }
+}

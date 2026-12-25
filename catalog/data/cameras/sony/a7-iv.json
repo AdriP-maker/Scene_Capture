@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "kind": "camera",
+  "id": "sony.a7-iv",
+  "brand": "Sony",
+  "model": "α7 IV",
+  "aliases": ["ILCE-7M4", "A7 IV"],
+  "releaseYear": 2021,
+  "mount": "sony.e",
+  "sensor": {
+    "format": "full-frame",
+    "widthMm": 35.9,
+    "heightMm": 23.9,
+    "resolutionPx": {
+      "w": 7008,
+      "h": 4672
+    }
+  },
+  "cropModes": [
+    {
+      "id": "apsc",
+      "label": "APS-C / Super 35",
+      "widthMm": 23.5,
+      "heightMm": 15.6
+    }
+  ],
+  "iso": {
+    "nativeMin": 100,
+    "nativeMax": 51200,
+    "extendedMin": 50,
+    "extendedMax": 204800
+  },
+  "shutter": {
+    "mechanicalFastestS": 0.000125,
+    "electronicFastestS": 0.000125,
+    "slowestS": 30
+  },
+  "exposureStepEv": 0.3333,
+  "ibis": true,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://electronics.sony.com/imaging/interchangeable-lens-cameras/all-interchangeable-lens-cameras/p/ilce7m4-b",
+        "retrieved": "2026-12-25",
+        "note": "Full-frame 35.9x23.9 mm, 33 MP"
+      }
+    ]
+  }
+}

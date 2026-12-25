@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "kind": "lens",
+  "id": "sigma.24-70mm-f2.8-dg-dn-art-ii",
+  "brand": "Sigma",
+  "model": "24-70mm F2.8 DG DN II | Art",
+  "mounts": ["sony.e", "leica.l"],
+  "coverage": "full-frame",
+  "type": "zoom",
+  "projection": "rectilinear",
+  "anamorphicSqueeze": 1.0,
+  "focalLengthMm": { "min": 24, "max": 70 },
+  "maxAperture": 2.8,
+  "minAperture": 22,
+  "minFocusDistanceM": 0.17,
+  "maxMagnification": 0.33,
+  "apertureBlades": 11,
+  "bladesRounded": true,
+  "opticalStabilization": false,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://www.sigma-global.com/en/lenses/a024_24_70_28_ii/",
+        "retrieved": "2026-12-25"
+      }
+    ]
+  }
+}

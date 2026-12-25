@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "kind": "mount",
+  "id": "hasselblad.xcd",
+  "name": "Hasselblad XCD",
+  "brand": "Hasselblad",
+  "flangeDistanceMm": 18.14,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/wiki/Hasselblad_X_system",
+        "retrieved": "2026-12-25"
+      }
+    ]
+  }
+}

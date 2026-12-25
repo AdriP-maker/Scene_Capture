@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "kind": "lens",
+  "id": "canon.rf-s-18-45mm-f4.5-6.3-is-stm",
+  "brand": "Canon",
+  "model": "RF-S 18-45mm F4.5-6.3 IS STM",
+  "mounts": ["canon.rf"],
+  "coverage": "aps-c",
+  "type": "zoom",
+  "projection": "rectilinear",
+  "anamorphicSqueeze": 1.0,
+  "focalLengthMm": {
+    "min": 18,
+    "max": 45
+  },
+  "maxAperture": [
+    { "focalMm": 18, "fNumber": 4.5 },
+    { "focalMm": 45, "fNumber": 6.3 }
+  ],
+  "minAperture": 32,
+  "minFocusDistanceM": 0.20,
+  "maxMagnification": 0.16,
+  "apertureBlades": 7,
+  "bladesRounded": true,
+  "opticalStabilization": true,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://www.canon-europe.com/lenses/rf-s-18-45mm-f4-5-6-3-is-stm-lens/specifications/",
+        "retrieved": "2026-12-25",
+        "note": "7-bladed circular aperture; MFD AF 0.20 m @ 18 mm (MF 0.15 m); MFD AF 0.35 m @ 45 mm (MF 0.25 m); min f/22-32"
+      }
+    ]
+  }
+}

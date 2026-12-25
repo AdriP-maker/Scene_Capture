@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "kind": "lens",
+  "id": "canon.ef-50mm-f1.8-stm",
+  "brand": "Canon",
+  "model": "EF 50mm f/1.8 STM",
+  "mounts": ["canon.ef"],
+  "coverage": "full-frame",
+  "type": "prime",
+  "projection": "rectilinear",
+  "anamorphicSqueeze": 1.0,
+  "focalLengthMm": { "min": 50, "max": 50 },
+  "maxAperture": 1.8,
+  "minAperture": 22,
+  "minFocusDistanceM": 0.35,
+  "maxMagnification": 0.21,
+  "apertureBlades": 7,
+  "bladesRounded": true,
+  "opticalStabilization": false,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://www.usa.canon.com/shop/p/ef-50mm-f-1-8-stm",
+        "retrieved": "2026-12-25"
+      }
+    ]
+  }
+}

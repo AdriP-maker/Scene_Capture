@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "kind": "camera",
+  "id": "canon.eos-r100",
+  "brand": "Canon",
+  "model": "EOS R100",
+  "releaseYear": 2023,
+  "mount": "canon.rf",
+  "sensor": {
+    "format": "aps-c",
+    "widthMm": 22.3,
+    "heightMm": 14.9,
+    "resolutionPx": {
+      "w": 6000,
+      "h": 4000
+    }
+  },
+  "iso": {
+    "nativeMin": 100,
+    "nativeMax": 12800,
+    "extendedMax": 25600
+  },
+  "shutter": {
+    "mechanicalFastestS": 0.00025,
+    "electronicFastestS": 0.00025,
+    "slowestS": 30
+  },
+  "exposureStepEv": 0.3333,
+  "ibis": false,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://www.canon-europe.com/cameras/eos-r100/specifications/",
+        "retrieved": "2026-12-25",
+        "note": "APS-C 22.3x14.9 mm, 24.1 MP (6000x4000), ISO 100-12800 (H:25600), shutter 1/4000-30 s, sin IBIS"
+      }
+    ]
+  }
+}

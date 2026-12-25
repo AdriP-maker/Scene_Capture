@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "kind": "camera",
+  "id": "omsystem.om-1",
+  "brand": "OM System",
+  "model": "OM-1",
+  "releaseYear": 2022,
+  "mount": "mft.mft",
+  "sensor": {
+    "format": "mft",
+    "widthMm": 17.3,
+    "heightMm": 13.0,
+    "resolutionPx": {
+      "w": 5184,
+      "h": 3888
+    }
+  },
+  "iso": {
+    "nativeMin": 200,
+    "nativeMax": 25600,
+    "extendedMin": 80,
+    "extendedMax": 102400
+  },
+  "shutter": {
+    "mechanicalFastestS": 0.000125,
+    "electronicFastestS": 0.00003125,
+    "slowestS": 60
+  },
+  "exposureStepEv": 0.3333,
+  "ibis": true,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://explore.omsystem.com/c/en/om-1",
+        "retrieved": "2026-12-25",
+        "note": "Micro Four Thirds 17.3x13.0 mm, 20.4 MP"
+      }
+    ]
+  }
+}

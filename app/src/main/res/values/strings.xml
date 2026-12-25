@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Scene Capture</string>
+    <string name="nav_visor">Visor</string>
+    <string name="nav_optics">Óptica</string>
+    <string name="nav_meter">Exposímetro</string>
+    <string name="nav_gear">Equipo</string>
+
+    <string name="action_grant_camera">Conceder cámara</string>
+    <string name="action_refresh">Actualizar</string>
+    <string name="action_resume_camera">Reanudar cámara</string>
+    <string name="action_export_bundle">Exportar .scbundle</string>
+    <string name="action_import_bundle">Importar .scbundle</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_save">Guardar</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="action_activate">Activar</string>
+
+    <string name="visor_thermal_paused">Cámara en pausa por temperatura crítica. Espera a que el dispositivo se enfríe.</string>
+    <string name="visor_simulated_canvas">Vista simulada (sin feed Camera2 activo)</string>
+    <string name="visor_fov_exceeded">Excede el ángulo del hardware: faltan %1$.1f° H / %2$.1f° V</string>
+    <string name="visor_lens_unlocked">Lente no bloqueado por el SO — cálculos en pausa</string>
+    <string name="visor_lock_auto">Auto</string>
+    <string name="visor_controls_toggle">Controles</string>
+    <string name="visor_safe_zones">Zonas seguras</string>
+    <string name="visor_spot">Puntual</string>
+    <string name="visor_guide">Guía</string>
+    <string name="visor_aspect">Aspecto</string>
+    <string name="visor_level_ok">NIVEL</string>
+
+    <string name="guide_none">Sin guía</string>
+    <string name="guide_thirds">Tercios</string>
+    <string name="guide_golden">Áurea</string>
+    <string name="guide_diagonals">Diagonales</string>
+    <string name="guide_center">Cruz</string>
+
+    <string name="aspect_native">Nativo</string>
+
+    <string name="optics_title">Equipo simulado (offline)</string>
+    <string name="optics_coc_label">Criterio CoC</string>
+    <string name="optics_coc_standard">Estándar (d/1500)</string>
+    <string name="optics_coc_zeiss">Zeiss (d/1730)</string>
+    <string name="optics_bg_distance">Distancia al fondo: %1$.1f m</string>
+    <string name="optics_blur_disk">Disco de desenfoque en sensor</string>
+    <string name="optics_subject_est">Estimador de distancia por estatura</string>
+    <string name="optics_diffraction_warn">Aviso de difracción: disco de Airy (%1$.1f µm) &gt; CoC (%2$.1f µm)</string>
+
+    <string name="meter_title">Exposímetro (modo directo)</string>
+    <string name="meter_live_source">En vivo (sensor físico)</string>
+    <string name="meter_manual_source">EV100 manual</string>
+    <string name="meter_spot_toggle">Medición puntual (12 %)</string>
+    <string name="meter_mode_p">Programa (P)</string>
+    <string name="meter_mode_av">Prioridad Apertura (Av)</string>
+    <string name="meter_mode_tv">Prioridad Velocidad (Tv)</string>
+    <string name="meter_out_of_range">Escena fuera del rango nativo del cuerpo (%1$+.1f EV)</string>
+    <string name="meter_reflected_note" formatted="false">Medición de luz reflejada. Para máxima precisión usa una carta gris 18 %; la calibración por teléfono llegará en v1.0.</string>
+
+    <string name="gear_tab_kits">Kits</string>
+    <string name="gear_tab_cameras">Cámaras</string>
+    <string name="gear_tab_lenses">Lentes</string>
+    <string name="gear_tab_adapters">Adaptadores</string>
+    <string name="gear_tab_hardware">Hardware</string>
+    <string name="gear_new_kit">Nuevo kit</string>
+    <string name="gear_new_camera">Nueva cámara / override</string>
+    <string name="gear_new_lens">Nuevo lente</string>
+    <string name="gear_new_adapter">Nuevo adaptador</string>
+    <string name="gear_user_badge">LOCAL</string>
+    <string name="gear_import_ok">Importado: %1$d elemento(s)</string>
+    <string name="gear_export_ok">Bundle exportado correctamente</string>
+    <string name="gear_thermal_title">Gobernador térmico</string>
+    <string name="gear_no_back_lenses">No se detectaron cámaras traseras accesibles en este entorno.</string>
+</resources>

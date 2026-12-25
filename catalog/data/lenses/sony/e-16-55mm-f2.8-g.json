@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "kind": "lens",
+  "id": "sony.e-16-55mm-f2.8-g",
+  "brand": "Sony",
+  "model": "E 16-55mm F2.8 G",
+  "aliases": ["SEL1655G"],
+  "mounts": ["sony.e"],
+  "coverage": "aps-c",
+  "type": "zoom",
+  "projection": "rectilinear",
+  "anamorphicSqueeze": 1.0,
+  "focalLengthMm": { "min": 16, "max": 55 },
+  "maxAperture": 2.8,
+  "minAperture": 22,
+  "minFocusDistanceM": 0.33,
+  "maxMagnification": 0.20,
+  "apertureBlades": 9,
+  "bladesRounded": true,
+  "opticalStabilization": false,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://www.sony.com.my/electronics/camera-lenses/sel1655g/specifications",
+        "retrieved": "2026-12-25"
+      }
+    ]
+  }
+}

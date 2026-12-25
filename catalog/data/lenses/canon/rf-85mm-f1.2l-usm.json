@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "kind": "lens",
+  "id": "canon.rf-85mm-f1.2l-usm",
+  "brand": "Canon",
+  "model": "RF 85mm F1.2L USM",
+  "mounts": ["canon.rf"],
+  "coverage": "full-frame",
+  "type": "prime",
+  "projection": "rectilinear",
+  "anamorphicSqueeze": 1.0,
+  "focalLengthMm": { "min": 85, "max": 85 },
+  "maxAperture": 1.2,
+  "minAperture": 16,
+  "minFocusDistanceM": 0.85,
+  "maxMagnification": 0.12,
+  "apertureBlades": 9,
+  "bladesRounded": true,
+  "opticalStabilization": false,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://www.canon-europe.com/lenses/rf-85mm-f1-2l-usm/specifications/",
+        "retrieved": "2026-12-25"
+      }
+    ]
+  }
+}

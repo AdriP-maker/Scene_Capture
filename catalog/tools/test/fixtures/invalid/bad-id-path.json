@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "kind": "mount",
+  "id": "canon.wrong-slug",
+  "name": "Bad Mount",
+  "flangeDistanceMm": 20.0,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      { "url": "https://example.com/mount", "retrieved": "2026-12-25" }
+    ]
+  }
+}

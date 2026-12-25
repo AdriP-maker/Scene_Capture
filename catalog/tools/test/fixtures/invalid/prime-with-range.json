@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "kind": "lens",
+  "id": "test.prime-range",
+  "brand": "Test",
+  "model": "Bad Prime",
+  "mounts": ["canon.rf"],
+  "coverage": "full-frame",
+  "type": "prime",
+  "projection": "rectilinear",
+  "focalLengthMm": { "min": 24, "max": 50 },
+  "maxAperture": 2.8,
+  "minFocusDistanceM": 0.3,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      { "url": "https://example.com/lens", "retrieved": "2026-12-25" }
+    ]
+  }
+}

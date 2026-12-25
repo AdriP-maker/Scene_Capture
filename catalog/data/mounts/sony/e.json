@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "kind": "mount",
+  "id": "sony.e",
+  "name": "Sony E",
+  "brand": "Sony",
+  "flangeDistanceMm": 18.0,
+  "throatDiameterMm": 46.1,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/wiki/Sony_E-mount",
+        "retrieved": "2026-12-25"
+      }
+    ]
+  }
+}

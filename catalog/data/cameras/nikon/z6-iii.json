@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "kind": "camera",
+  "id": "nikon.z6-iii",
+  "brand": "Nikon",
+  "model": "Z6III",
+  "aliases": ["Z6 III", "Z6 Mark III"],
+  "releaseYear": 2024,
+  "mount": "nikon.z",
+  "sensor": {
+    "format": "full-frame",
+    "widthMm": 35.9,
+    "heightMm": 23.9,
+    "resolutionPx": {
+      "w": 6048,
+      "h": 4032
+    }
+  },
+  "cropModes": [
+    {
+      "id": "dx",
+      "label": "DX (APS-C)",
+      "widthMm": 23.5,
+      "heightMm": 15.7
+    }
+  ],
+  "iso": {
+    "nativeMin": 100,
+    "nativeMax": 64000,
+    "extendedMin": 50,
+    "extendedMax": 204800
+  },
+  "shutter": {
+    "mechanicalFastestS": 0.000125,
+    "electronicFastestS": 0.0000625,
+    "slowestS": 30
+  },
+  "exposureStepEv": 0.3333,
+  "ibis": true,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://imaging.nikon.com/imaging/lineup/mirrorless/z6_3/",
+        "retrieved": "2026-12-25",
+        "note": "FX 35.9x23.9 mm, 24.5 MP"
+      }
+    ]
+  }
+}

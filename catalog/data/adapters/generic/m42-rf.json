@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "kind": "adapter",
+  "id": "generic.m42-rf",
+  "brand": "Generic",
+  "model": "M42 to Canon RF Mechanical Adapter",
+  "lensMount": "m42.m42",
+  "bodyMount": "canon.rf",
+  "type": "mechanical",
+  "opticalFactor": 1.0,
+  "lightLossEv": 0.0,
+  "electronic": false,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/wiki/M42_lens_mount",
+        "retrieved": "2026-12-25",
+        "note": "Generic mechanical flange adapter (45.46 mm to 20.0 mm)"
+      }
+    ]
+  }
+}

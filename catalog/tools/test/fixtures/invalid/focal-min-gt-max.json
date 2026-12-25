@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "kind": "lens",
+  "id": "test.inverted-zoom",
+  "brand": "Test",
+  "model": "Inverted 70-24mm",
+  "mounts": ["canon.rf"],
+  "coverage": "full-frame",
+  "type": "zoom",
+  "projection": "rectilinear",
+  "focalLengthMm": { "min": 70, "max": 24 },
+  "maxAperture": 2.8,
+  "minFocusDistanceM": 0.3,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      { "url": "https://example.com/lens", "retrieved": "2026-12-25" }
+    ]
+  }
+}

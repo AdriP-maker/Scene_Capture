@@ -1,0 +1,33 @@
+name: Nuevo lente
+description: Proponer un lente para el catálogo abierto (CC BY-SA 4.0)
+title: "[Catalog] Lente: "
+labels: ["catalog", "lens"]
+body:
+  - type: input
+    id: brand_model
+    attributes:
+      label: Marca y modelo exacto
+      placeholder: "Ej. Canon RF-S 18-45mm F4.5-6.3 IS STM"
+    validations:
+      required: true
+  - type: input
+    id: mounts
+    attributes:
+      label: Montura(s)
+      placeholder: "Ej. canon.rf"
+    validations:
+      required: true
+  - type: input
+    id: optics
+    attributes:
+      label: Focal(es), apertura máxima/mínima y distancia mínima de enfoque
+      placeholder: "Ej. 18-45mm, f/4.5-6.3, min f/32, MFD 0.20 m"
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Fuente oficial (URL https:// del fabricante)
+      placeholder: "https://..."
+    validations:
+      required: true

@@ -1,0 +1,35 @@
+# Plantilla para CLA Assistant Lite (activar cuando se publique el repo en GitHub)
+# Las contribuciones bajo catalog/** usan DCO en lugar de CLA.
+name: CLA Assistant
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_target:
+    types: [opened, closed, synchronize]
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+  statuses: write
+
+jobs:
+  cla:
+    if: github.event.pull_request.head.repo.full_name != github.repository || github.event_name == 'issue_comment'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check CLA
+        uses: contributor-assistant/github-action@v2.6.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          path-to-signatures: "signatures/version1/cla.json"
+          path-to-document: "legal/ICLA.md"
+          branch: "cla-signatures"
+          allowlist: "dependabot[bot],renovate[bot]"
+          remote-organization-name: ""
+          custom-notsigned-prcomment: >
+            Gracias por contribuir a Scene Capture. Para aceptar cambios de código fuera de `catalog/**`,
+            por favor revisa y firma nuestro CLA ligero (`legal/ICLA.md`) comentando:
+            `I have read the CLA Document and I hereby sign the CLA`

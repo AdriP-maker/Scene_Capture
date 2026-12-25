@@ -1,0 +1,627 @@
+package io.scenecapture.app.ui
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.scenecapture.app.BuildConfig
+import io.scenecapture.app.R
+import io.scenecapture.camera.hal.DeviceCameraReport
+import io.scenecapture.camera.hal.PhysicalLensInfo
+import io.scenecapture.core.catalog.AdapterSpec
+import io.scenecapture.core.catalog.CatalogRepository
+import io.scenecapture.core.catalog.EntityMeta
+import io.scenecapture.core.catalog.FocalRangeSpec
+import io.scenecapture.core.catalog.KitSpec
+import io.scenecapture.core.catalog.LensSpec
+import io.scenecapture.core.catalog.MaxAperture
+import io.scenecapture.core.catalog.SourceRef
+import io.scenecapture.core.data.UserCatalogStore
+import io.scenecapture.core.thermal.ThermalBudget
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import java.time.LocalDate
+
+@Composable
+fun CatalogAndHardwareScreen(
+    repository: CatalogRepository,
+    catalogStore: UserCatalogStore,
+    report: DeviceCameraReport,
+    thermalBudget: ThermalBudget,
+    hasCameraPermission: Boolean,
+    onRequestPermission: () -> Unit,
+    onRefreshHardware: () -> Unit,
+    onActivateKit: (cameraId: String, lensId: String, adapterId: String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    var subTab by remember { mutableIntStateOf(0) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+
+    var showNewKitDialog by remember { mutableStateOf(false) }
+    var showNewCameraOverrideDialog by remember { mutableStateOf(false) }
+    var showNewLensDialog by remember { mutableStateOf(false) }
+    var showNewAdapterDialog by remember { mutableStateOf(false) }
+
+    val exportOkMsg = stringResource(R.string.gear_export_ok)
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val json = catalogStore.exportScBundleJson(
+                    appId = context.packageName,
+                    appVersion = BuildConfig.VERSION_NAME,
+                )
+                context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                statusMessage = exportOkMsg
+            }.onFailure { err ->
+                statusMessage = "Error export: ${err.message}"
+            }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val content = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("No se pudo leer el archivo")
+                val summary = catalogStore.importScBundleJson(content)
+                statusMessage = resources.getString(R.string.gear_import_ok, summary.total)
+            }.onFailure { err ->
+                statusMessage = "Error import: ${err.message}"
+            }
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // Chips de sub-pestaña
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            listOf(
+                stringResource(R.string.gear_tab_kits),
+                stringResource(R.string.gear_tab_cameras),
+                stringResource(R.string.gear_tab_lenses),
+                stringResource(R.string.gear_tab_adapters),
+                stringResource(R.string.gear_tab_hardware),
+            ).forEachIndexed { idx, label ->
+                FilterChip(
+                    selected = subTab == idx,
+                    onClick = { subTab = idx },
+                    label = { Text(label) },
+                )
+            }
+        }
+
+        // Botones de export / import .scbundle.json
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { exportLauncher.launch("scene-capture-backup.scbundle.json") },
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(stringResource(R.string.action_export_bundle))
+            }
+            OutlinedButton(
+                onClick = { importLauncher.launch(arrayOf("application/json", "text/plain")) },
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(stringResource(R.string.action_import_bundle))
+            }
+        }
+
+        statusMessage?.let { msg ->
+            Text(msg, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+        }
+
+        when (subTab) {
+            0 -> {
+                Button(onClick = { showNewKitDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("+ ${stringResource(R.string.gear_new_kit)}")
+                }
+                repository.kits.forEach { kit ->
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(kit.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text("Cuerpo: ${kit.camera}", style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                "Lentes: ${kit.lenses.joinToString(", ")}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(
+                                    onClick = {
+                                        onActivateKit(
+                                            kit.camera,
+                                            kit.lenses.firstOrNull() ?: CatalogRepository.DEFAULT_LENS_ID,
+                                            kit.adapters.firstOrNull(),
+                                        )
+                                    },
+                                ) {
+                                    Text(stringResource(R.string.action_activate))
+                                }
+                                TextButton(onClick = { catalogStore.deleteKit(kit.id) }) {
+                                    Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            1 -> {
+                Button(onClick = { showNewCameraOverrideDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("+ ${stringResource(R.string.gear_new_camera)}")
+                }
+                repository.cameras.forEach { cam ->
+                    val isUser = cam.id.startsWith("user.")
+                    EntityCard(
+                        title = "${cam.brand} ${cam.model}",
+                        subtitle = "${cam.sensor.format} · ${cam.sensor.widthMm}×${cam.sensor.heightMm} mm · ${cam.mount}",
+                        isUser = isUser,
+                        onDelete = if (isUser) { { catalogStore.deleteEntity(cam.id) } } else null,
+                    )
+                }
+            }
+
+            2 -> {
+                Button(onClick = { showNewLensDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("+ ${stringResource(R.string.gear_new_lens)}")
+                }
+                repository.lenses.forEach { lens ->
+                    val isUser = lens.id.startsWith("user.")
+                    val fMin = lens.maxAperture.maxFNumberAt(lens.focalLengthMm.min)
+                    val fMax = lens.maxAperture.maxFNumberAt(lens.focalLengthMm.max)
+                    val fLabel = if (fMin == fMax) "f/${fmt(fMin, 1)}" else "f/${fmt(fMin, 1)}–${fmt(fMax, 1)}"
+                    EntityCard(
+                        title = "${lens.brand} ${lens.model}",
+                        subtitle = "${fmt(lens.focalLengthMm.min, 0)}–${fmt(lens.focalLengthMm.max, 0)} mm · $fLabel · ${lens.mounts.joinToString()}",
+                        isUser = isUser,
+                        onDelete = if (isUser) { { catalogStore.deleteEntity(lens.id) } } else null,
+                    )
+                }
+            }
+
+            3 -> {
+                Button(onClick = { showNewAdapterDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("+ ${stringResource(R.string.gear_new_adapter)}")
+                }
+                repository.adapters.forEach { ad ->
+                    val isUser = ad.id.startsWith("user.")
+                    EntityCard(
+                        title = "${ad.brand} ${ad.model}",
+                        subtitle = "${ad.lensMount} → ${ad.bodyMount} · ${fmt(ad.opticalFactor, 2)}×",
+                        isUser = isUser,
+                        onDelete = if (isUser) { { catalogStore.deleteEntity(ad.id) } } else null,
+                    )
+                }
+            }
+
+            4 -> {
+                HardwareAndThermalSection(
+                    report = report,
+                    thermalBudget = thermalBudget,
+                    hasCameraPermission = hasCameraPermission,
+                    onRequestPermission = onRequestPermission,
+                    onRefresh = onRefreshHardware,
+                )
+            }
+        }
+    }
+
+    if (showNewKitDialog) {
+        NewKitDialog(
+            repository = repository,
+            onDismiss = { showNewKitDialog = false },
+            onSave = { kit ->
+                catalogStore.saveKit(kit)
+                showNewKitDialog = false
+            },
+        )
+    }
+    if (showNewCameraOverrideDialog) {
+        NewCameraOverrideDialog(
+            repository = repository,
+            onDismiss = { showNewCameraOverrideDialog = false },
+            onSave = { id, basedOn, label, coc ->
+                val patch = buildJsonObject {
+                    put("model", JsonPrimitive(label))
+                    if (coc != null) {
+                        put("sensor", buildJsonObject { put("cocMmOverride", JsonPrimitive(coc)) })
+                    }
+                }
+                catalogStore.saveCameraOverride(id, basedOn, patch)
+                showNewCameraOverrideDialog = false
+            },
+        )
+    }
+    if (showNewLensDialog) {
+        NewLensDialog(
+            onDismiss = { showNewLensDialog = false },
+            onSave = { lens ->
+                catalogStore.saveCustomLens(lens)
+                showNewLensDialog = false
+            },
+        )
+    }
+    if (showNewAdapterDialog) {
+        NewAdapterDialog(
+            onDismiss = { showNewAdapterDialog = false },
+            onSave = { ad ->
+                catalogStore.saveCustomAdapter(ad)
+                showNewAdapterDialog = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun EntityCard(
+    title: String,
+    subtitle: String,
+    isUser: Boolean,
+    onDelete: (() -> Unit)?,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    if (isUser) "$title [${stringResource(R.string.gear_user_badge)}]" else title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (onDelete != null) {
+                TextButton(onClick = onDelete) {
+                    Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HardwareAndThermalSection(
+    report: DeviceCameraReport,
+    thermalBudget: ThermalBudget,
+    hasCameraPermission: Boolean,
+    onRequestPermission: () -> Unit,
+    onRefresh: () -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                "${report.manufacturer} ${report.model} · API ${report.androidSdk}",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                "Camera2: ${report.overallTier.labelEs}",
+                color = if (report.overallTier.supportsFullPhysicalControl) {
+                    MaterialTheme.colorScheme.secondary
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text(
+                "${stringResource(R.string.gear_thermal_title)}: ${thermalBudget.level.labelEs} · " +
+                    "${thermalBudget.targetFpsMax} fps · máx. ${thermalBudget.maxPreviewWidth}×${thermalBudget.maxPreviewHeight}",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            report.probeWarning?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!hasCameraPermission) {
+            Button(onClick = onRequestPermission, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.action_grant_camera))
+            }
+        }
+        OutlinedButton(onClick = onRefresh, modifier = Modifier.weight(1f)) {
+            Text(stringResource(R.string.action_refresh))
+        }
+    }
+
+    if (report.backLenses.isEmpty()) {
+        Text(
+            stringResource(R.string.gear_no_back_lenses),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    } else {
+        report.backLenses.forEach { lens ->
+            PhysicalLensDetailCard(lens)
+        }
+    }
+}
+
+@Composable
+private fun PhysicalLensDetailCard(lens: PhysicalLensInfo) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            val idText = if (lens.physicalCameraId != null) {
+                "Lógica ${lens.logicalCameraId} / Física ${lens.physicalCameraId}"
+            } else {
+                "Independiente ${lens.logicalCameraId}"
+            }
+            Text(
+                "${lens.displayName} (${fmt(lens.equivalentFocal35Mm, 1)} mm eq.)",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(idText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(2.dp))
+            HwLine("Focal física", "${fmt(lens.primaryFocalMm.toDouble(), 2)} mm")
+            HwLine("Sensor activo", "${fmt(lens.activeSensorWidthMm.toDouble(), 2)} × ${fmt(lens.activeSensorHeightMm.toDouble(), 2)} mm")
+            HwLine("FOV (H × V)", "${fmt(lens.hfovDeg, 1)}° × ${fmt(lens.vfovDeg, 1)}°")
+            HwLine("Calibración foco", lens.focusCalibration.labelEs)
+            HwLine("Bloqueo físico", lens.lockStrategy.labelEs)
+            HwLine(
+                "Capacidades",
+                buildList {
+                    if (lens.supportsManualSensor) add("MANUAL_SENSOR")
+                    if (lens.supportsRaw) add("RAW")
+                    if (lens.supportsDepthOutput) add("DEPTH_OUTPUT")
+                }.joinToString(" · ").ifEmpty { "Estándar" },
+            )
+        }
+    }
+}
+
+@Composable
+private fun HwLine(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Text(value, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun NewKitDialog(
+    repository: CatalogRepository,
+    onDismiss: () -> Unit,
+    onSave: (KitSpec) -> Unit,
+) {
+    var name by remember { mutableStateOf("Kit Producción") }
+    val defaultCam = repository.findCamera(CatalogRepository.DEFAULT_CAMERA_ID) ?: repository.cameras.first()
+    val defaultLens = repository.compatibleLensesFor(defaultCam).first().lens
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.gear_new_kit)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nombre") })
+                Text("${defaultCam.brand} ${defaultCam.model} + ${defaultLens.model}", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val slug = name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+                    onSave(
+                        KitSpec(
+                            id = "user.kit-$slug",
+                            name = name.ifBlank { "Kit" },
+                            camera = defaultCam.id,
+                            lenses = listOf(defaultLens.id),
+                        )
+                    )
+                },
+            ) { Text(stringResource(R.string.action_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+@Composable
+private fun NewCameraOverrideDialog(
+    repository: CatalogRepository,
+    onDismiss: () -> Unit,
+    onSave: (id: String, basedOn: String, modelLabel: String, cocOverrideMm: Double?) -> Unit,
+) {
+    val base = repository.findCamera(CatalogRepository.DEFAULT_CAMERA_ID) ?: repository.cameras.first()
+    var label by remember { mutableStateOf("${base.model} (personal)") }
+    var cocText by remember { mutableStateOf("0.019") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.gear_new_camera)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Basado en: ${base.id}", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Etiqueta / modelo") })
+                OutlinedTextField(value = cocText, onValueChange = { cocText = it }, label = { Text("CoC override (mm, opcional)") })
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val slug = label.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+                    onSave("user.$slug", base.id, label.ifBlank { base.model }, cocText.toDoubleOrNull())
+                },
+            ) { Text(stringResource(R.string.action_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+@Composable
+private fun NewLensDialog(
+    onDismiss: () -> Unit,
+    onSave: (LensSpec) -> Unit,
+) {
+    var brand by remember { mutableStateOf("Vintage") }
+    var model by remember { mutableStateOf("Helios 44-2 58mm f/2") }
+    var mount by remember { mutableStateOf("m42.m42") }
+    var focalMin by remember { mutableStateOf("58") }
+    var focalMax by remember { mutableStateOf("58") }
+    var maxF by remember { mutableStateOf("2.0") }
+    var minFocus by remember { mutableStateOf("0.5") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.gear_new_lens)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(value = brand, onValueChange = { brand = it }, label = { Text("Marca") })
+                OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("Modelo") })
+                OutlinedTextField(value = mount, onValueChange = { mount = it }, label = { Text("Montura (ej. canon.rf, m42.m42)") })
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(value = focalMin, onValueChange = { focalMin = it }, label = { Text("f min") }, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = focalMax, onValueChange = { focalMax = it }, label = { Text("f max") }, modifier = Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(value = maxF, onValueChange = { maxF = it }, label = { Text("f/ máx") }, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = minFocus, onValueChange = { minFocus = it }, label = { Text("MFD (m)") }, modifier = Modifier.weight(1f))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val fMin = focalMin.toDoubleOrNull()?.coerceAtLeast(1.0) ?: 50.0
+                    val fMax = focalMax.toDoubleOrNull()?.coerceAtLeast(fMin) ?: fMin
+                    val slug = "$brand-$model".lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+                    onSave(
+                        LensSpec(
+                            id = "user.$slug",
+                            brand = brand.ifBlank { "User" },
+                            model = model.ifBlank { "Custom Lens" },
+                            mounts = listOf(mount.trim().ifBlank { "canon.rf" }),
+                            coverage = "full-frame",
+                            type = if (fMin < fMax) "zoom" else "prime",
+                            projection = "rectilinear",
+                            focalLengthMm = FocalRangeSpec(fMin, fMax),
+                            maxAperture = MaxAperture.Fixed(maxF.toDoubleOrNull()?.coerceAtLeast(0.7) ?: 2.0),
+                            minAperture = 16.0,
+                            minFocusDistanceM = minFocus.toDoubleOrNull()?.coerceAtLeast(0.05) ?: 0.5,
+                            meta = EntityMeta(
+                                sources = listOf(SourceRef("local:user", LocalDate.now().toString())),
+                                verification = "community",
+                            ),
+                        )
+                    )
+                },
+            ) { Text(stringResource(R.string.action_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+@Composable
+private fun NewAdapterDialog(
+    onDismiss: () -> Unit,
+    onSave: (AdapterSpec) -> Unit,
+) {
+    var brand by remember { mutableStateOf("Generic") }
+    var model by remember { mutableStateOf("Speed Booster 0.71x") }
+    var lensMount by remember { mutableStateOf("canon.ef") }
+    var bodyMount by remember { mutableStateOf("canon.rf") }
+    var factor by remember { mutableStateOf("0.71") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.gear_new_adapter)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(value = brand, onValueChange = { brand = it }, label = { Text("Marca") })
+                OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("Modelo") })
+                OutlinedTextField(value = lensMount, onValueChange = { lensMount = it }, label = { Text("Montura lente") })
+                OutlinedTextField(value = bodyMount, onValueChange = { bodyMount = it }, label = { Text("Montura cuerpo") })
+                OutlinedTextField(value = factor, onValueChange = { factor = it }, label = { Text("Factor óptico") })
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val f = factor.toDoubleOrNull()?.coerceIn(0.5, 3.0) ?: 1.0
+                    val slug = "$brand-$model".lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+                    onSave(
+                        AdapterSpec(
+                            id = "user.$slug",
+                            brand = brand.ifBlank { "User" },
+                            model = model.ifBlank { "Adapter" },
+                            lensMount = lensMount.trim().ifBlank { "canon.ef" },
+                            bodyMount = bodyMount.trim().ifBlank { "canon.rf" },
+                            type = when {
+                                f < 0.99 -> "focal-reducer"
+                                f > 1.01 -> "teleconverter"
+                                else -> "mechanical"
+                            },
+                            opticalFactor = f,
+                            electronic = false,
+                            meta = EntityMeta(
+                                sources = listOf(SourceRef("local:user", LocalDate.now().toString())),
+                                verification = "community",
+                            ),
+                        )
+                    )
+                },
+            ) { Text(stringResource(R.string.action_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}

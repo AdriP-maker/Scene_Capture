@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "kind": "camera",
+  "id": "test.no-sources",
+  "brand": "Test",
+  "model": "Unsourced Body",
+  "mount": "canon.rf",
+  "sensor": {
+    "format": "aps-c",
+    "widthMm": 22.3,
+    "heightMm": 14.9
+  },
+  "meta": {
+    "verification": "community",
+    "sources": []
+  }
+}

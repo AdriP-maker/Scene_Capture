@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "kind": "camera",
+  "id": "hasselblad.x2d-100c",
+  "brand": "Hasselblad",
+  "model": "X2D 100C",
+  "releaseYear": 2022,
+  "mount": "hasselblad.xcd",
+  "sensor": {
+    "format": "medium-44x33",
+    "widthMm": 43.8,
+    "heightMm": 32.9,
+    "resolutionPx": {
+      "w": 11656,
+      "h": 8742
+    }
+  },
+  "iso": {
+    "nativeMin": 64,
+    "nativeMax": 25600
+  },
+  "shutter": {
+    "mechanicalFastestS": 0.00025,
+    "slowestS": 4080
+  },
+  "exposureStepEv": 0.3333,
+  "ibis": true,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://www.hasselblad.com/x-system/x2d-100c/",
+        "retrieved": "2026-12-25",
+        "note": "Medium Format 43.8x32.9 mm, 100 MP, leaf shutter up to 1/4000 s"
+      }
+    ]
+  }
+}

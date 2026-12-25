@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scenecapture.io/schema/v1/user-bundle.schema.json",
+  "title": "User Local Profiles & Kits Bundle (v1)",
+  "type": "object",
+  "required": ["schemaVersion", "kind", "exportedAt", "app", "entities"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "kind": { "const": "user-bundle" },
+    "exportedAt": { "type": "string", "format": "date-time" },
+    "app": {
+      "type": "object",
+      "required": ["id", "version"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "title": "User override patch (RFC 7396)",
+            "type": "object",
+            "required": ["origin", "kind", "id", "basedOn", "overrides"],
+            "properties": {
+              "origin": { "const": "user" },
+              "kind": { "enum": ["camera", "lens", "adapter"] },
+              "id": { "$ref": "common.schema.json#/$defs/userId" },
+              "basedOn": { "$ref": "common.schema.json#/$defs/id" },
+              "overrides": { "type": "object" }
+            },
+            "additionalProperties": false
+          },
+          {
+            "title": "Standalone user camera",
+            "type": "object",
+            "required": ["origin", "kind", "id", "brand", "model", "mount", "sensor", "meta"],
+            "properties": {
+              "origin": { "const": "user" },
+              "kind": { "const": "camera" },
+              "id": { "$ref": "common.schema.json#/$defs/userId" },
+              "brand": { "type": "string", "minLength": 1 },
+              "model": { "type": "string", "minLength": 1 },
+              "mount": { "$ref": "common.schema.json#/$defs/id" },
+              "sensor": { "$ref": "camera.schema.json#/properties/sensor" },
+              "cropModes": { "$ref": "camera.schema.json#/properties/cropModes" },
+              "iso": { "$ref": "camera.schema.json#/properties/iso" },
+              "shutter": { "$ref": "camera.schema.json#/properties/shutter" },
+              "exposureStepEv": { "$ref": "camera.schema.json#/properties/exposureStepEv" },
+              "ibis": { "type": "boolean" },
+              "meta": { "$ref": "common.schema.json#/$defs/meta" }
+            },
+            "additionalProperties": false
+          },
+          {
+            "title": "Standalone user lens",
+            "type": "object",
+            "required": [
+              "origin",
+              "kind",
+              "id",
+              "brand",
+              "model",
+              "mounts",
+              "coverage",
+              "type",
+              "projection",
+              "focalLengthMm",
+              "maxAperture",
+              "minFocusDistanceM",
+              "meta"
+            ],
+            "properties": {
+              "origin": { "const": "user" },
+              "kind": { "const": "lens" },
+              "id": { "$ref": "common.schema.json#/$defs/userId" },
+              "brand": { "type": "string", "minLength": 1 },
+              "model": { "type": "string", "minLength": 1 },
+              "mounts": { "$ref": "lens.schema.json#/properties/mounts" },
+              "coverage": { "$ref": "lens.schema.json#/properties/coverage" },
+              "type": { "$ref": "lens.schema.json#/properties/type" },
+              "projection": { "$ref": "lens.schema.json#/properties/projection" },
+              "anamorphicSqueeze": { "$ref": "lens.schema.json#/properties/anamorphicSqueeze" },
+              "focalLengthMm": { "$ref": "lens.schema.json#/properties/focalLengthMm" },
+              "maxAperture": { "$ref": "lens.schema.json#/properties/maxAperture" },
+              "minAperture": { "$ref": "lens.schema.json#/properties/minAperture" },
+              "tStop": { "$ref": "lens.schema.json#/properties/tStop" },
+              "minFocusDistanceM": { "$ref": "lens.schema.json#/properties/minFocusDistanceM" },
+              "apertureBlades": { "$ref": "lens.schema.json#/properties/apertureBlades" },
+              "bladesRounded": { "$ref": "lens.schema.json#/properties/bladesRounded" },
+              "opticalStabilization": { "type": "boolean" },
+              "meta": { "$ref": "common.schema.json#/$defs/meta" }
+            },
+            "additionalProperties": false
+          },
+          {
+            "title": "User kit",
+            "type": "object",
+            "required": ["origin", "kind", "id", "name", "camera", "lenses", "adapters"],
+            "properties": {
+              "origin": { "const": "user" },
+              "kind": { "const": "kit" },
+              "id": { "$ref": "common.schema.json#/$defs/userId" },
+              "name": { "type": "string", "minLength": 1 },
+              "camera": { "$ref": "common.schema.json#/$defs/id" },
+              "lenses": {
+                "type": "array",
+                "items": { "$ref": "common.schema.json#/$defs/id" }
+              },
+              "adapters": {
+                "type": "array",
+                "items": { "$ref": "common.schema.json#/$defs/id" }
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "additionalProperties": false
+}

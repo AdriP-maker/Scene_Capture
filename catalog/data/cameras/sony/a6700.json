@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "kind": "camera",
+  "id": "sony.a6700",
+  "brand": "Sony",
+  "model": "α6700",
+  "aliases": ["ILCE-6700", "A6700"],
+  "releaseYear": 2023,
+  "mount": "sony.e",
+  "sensor": {
+    "format": "aps-c",
+    "widthMm": 23.3,
+    "heightMm": 15.5,
+    "resolutionPx": {
+      "w": 6192,
+      "h": 4128
+    }
+  },
+  "iso": {
+    "nativeMin": 100,
+    "nativeMax": 32000,
+    "extendedMin": 50,
+    "extendedMax": 102400
+  },
+  "shutter": {
+    "mechanicalFastestS": 0.00025,
+    "electronicFastestS": 0.000125,
+    "slowestS": 30
+  },
+  "exposureStepEv": 0.3333,
+  "ibis": true,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://electronics.sony.com/imaging/interchangeable-lens-cameras/aps-c/p/ilce6700-b",
+        "retrieved": "2026-12-25",
+        "note": "APS-C 23.3x15.5 mm, 26 MP"
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "kind": "adapter",
+  "id": "metabones.ef-e-speed-booster-ultra-0.71x",
+  "brand": "Metabones",
+  "model": "EF to E-mount T Speed Booster ULTRA 0.71x",
+  "lensMount": "canon.ef",
+  "bodyMount": "sony.e",
+  "type": "focal-reducer",
+  "opticalFactor": 0.71,
+  "lightLossEv": -1.0,
+  "electronic": true,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://www.metabones.com/products/details/MB_SPEF-E-BT4",
+        "retrieved": "2026-12-25"
+      }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "scene-capture-catalog-tools",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "validate": "node validate.mjs ../data",
+    "test": "node test/run-tests.mjs"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
+  }
+}

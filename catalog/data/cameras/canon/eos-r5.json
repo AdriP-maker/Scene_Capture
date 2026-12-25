@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "kind": "camera",
+  "id": "canon.eos-r5",
+  "brand": "Canon",
+  "model": "EOS R5",
+  "releaseYear": 2020,
+  "mount": "canon.rf",
+  "sensor": {
+    "format": "full-frame",
+    "widthMm": 36.0,
+    "heightMm": 24.0,
+    "resolutionPx": {
+      "w": 8192,
+      "h": 5464
+    }
+  },
+  "cropModes": [
+    {
+      "id": "apsc",
+      "label": "1.6x Crop (APS-C)",
+      "widthMm": 22.3,
+      "heightMm": 14.9
+    }
+  ],
+  "iso": {
+    "nativeMin": 100,
+    "nativeMax": 51200,
+    "extendedMin": 50,
+    "extendedMax": 102400
+  },
+  "shutter": {
+    "mechanicalFastestS": 0.000125,
+    "electronicFastestS": 0.000125,
+    "slowestS": 30
+  },
+  "exposureStepEv": 0.3333,
+  "ibis": true,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://www.canon-europe.com/cameras/eos-r5/specifications/",
+        "retrieved": "2026-12-25",
+        "note": "Full-frame 36.0x24.0 mm, ISO 100-51200 (exp. 50-102400), 1/8000-30 s, IBIS"
+      }
+    ]
+  }
+}

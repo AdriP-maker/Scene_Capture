@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "kind": "camera",
+  "id": "fujifilm.x-t5",
+  "brand": "Fujifilm",
+  "model": "X-T5",
+  "releaseYear": 2022,
+  "mount": "fujifilm.x",
+  "sensor": {
+    "format": "aps-c",
+    "widthMm": 23.5,
+    "heightMm": 15.7,
+    "resolutionPx": {
+      "w": 7728,
+      "h": 5152
+    }
+  },
+  "iso": {
+    "nativeMin": 125,
+    "nativeMax": 12800,
+    "extendedMin": 64,
+    "extendedMax": 51200
+  },
+  "shutter": {
+    "mechanicalFastestS": 0.000125,
+    "electronicFastestS": 0.00000556,
+    "slowestS": 30
+  },
+  "exposureStepEv": 0.3333,
+  "ibis": true,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://fujifilm-x.com/global/products/cameras/x-t5/specifications/",
+        "retrieved": "2026-12-25",
+        "note": "APS-C 23.5x15.7 mm, 40.2 MP"
+      }
+    ]
+  }
+}

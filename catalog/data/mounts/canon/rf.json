@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "kind": "mount",
+  "id": "canon.rf",
+  "name": "Canon RF",
+  "brand": "Canon",
+  "flangeDistanceMm": 20.0,
+  "throatDiameterMm": 54.0,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://www.canon-europe.com/cameras/eos-r-system/",
+        "retrieved": "2026-12-25",
+        "note": "Flange focal distance 20.0 mm, throat diameter 54 mm"
+      }
+    ]
+  }
+}

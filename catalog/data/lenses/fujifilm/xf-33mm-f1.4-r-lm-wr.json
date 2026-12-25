@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "kind": "lens",
+  "id": "fujifilm.xf-33mm-f1.4-r-lm-wr",
+  "brand": "Fujifilm",
+  "model": "XF33mmF1.4 R LM WR",
+  "mounts": ["fujifilm.x"],
+  "coverage": "aps-c",
+  "type": "prime",
+  "projection": "rectilinear",
+  "anamorphicSqueeze": 1.0,
+  "focalLengthMm": { "min": 33, "max": 33 },
+  "maxAperture": 1.4,
+  "minAperture": 16,
+  "minFocusDistanceM": 0.30,
+  "maxMagnification": 0.15,
+  "apertureBlades": 9,
+  "bladesRounded": true,
+  "opticalStabilization": false,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://fujifilm-x.com/global/products/lenses/xf33mmf14-r-lm-wr/specifications/",
+        "retrieved": "2026-12-25"
+      }
+    ]
+  }
+}

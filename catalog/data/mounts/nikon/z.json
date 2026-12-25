@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "kind": "mount",
+  "id": "nikon.z",
+  "name": "Nikon Z",
+  "brand": "Nikon",
+  "flangeDistanceMm": 16.0,
+  "throatDiameterMm": 55.0,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/wiki/Nikon_Z-mount",
+        "retrieved": "2026-12-25"
+      }
+    ]
+  }
+}

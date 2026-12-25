@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "kind": "adapter",
+  "id": "canon.ef-eos-r",
+  "brand": "Canon",
+  "model": "Mount Adapter EF-EOS R",
+  "lensMount": "canon.ef",
+  "bodyMount": "canon.rf",
+  "type": "electronic",
+  "opticalFactor": 1.0,
+  "lightLossEv": 0.0,
+  "electronic": true,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://www.canon-europe.com/lenses/mount-adapter-ef-eos-r/",
+        "retrieved": "2026-12-25"
+      }
+    ]
+  }
+}

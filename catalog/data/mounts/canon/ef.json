@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "kind": "mount",
+  "id": "canon.ef",
+  "name": "Canon EF",
+  "brand": "Canon",
+  "flangeDistanceMm": 44.0,
+  "throatDiameterMm": 54.0,
+  "meta": {
+    "verification": "community",
+    "sources": [
+      {
+        "url": "https://en.wikipedia.org/wiki/Canon_EF_lens_mount",
+        "retrieved": "2026-12-25"
+      }
+    ]
+  }
+}

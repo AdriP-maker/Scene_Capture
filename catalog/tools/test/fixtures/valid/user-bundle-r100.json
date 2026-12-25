@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "kind": "user-bundle",
+  "exportedAt": "2026-12-25T10:00:00Z",
+  "app": {
+    "id": "io.scenecapture.app",
+    "version": "0.1.0"
+  },
+  "entities": [
+    {
+      "origin": "user",
+      "kind": "camera",
+      "id": "user.mi-r100",
+      "basedOn": "canon.eos-r100",
+      "overrides": {
+        "model": "EOS R100 (equipo personal)",
+        "sensor": {
+          "cocMmOverride": 0.019
+        }
+      }
+    },
+    {
+      "origin": "user",
+      "kind": "lens",
+      "id": "user.helios-44-2",
+      "brand": "KMZ",
+      "model": "Helios 44-2 58mm f/2",
+      "mounts": ["m42.m42"],
+      "coverage": "full-frame",
+      "type": "prime",
+      "projection": "rectilinear",
+      "focalLengthMm": { "min": 58, "max": 58 },
+      "maxAperture": 2.0,
+      "minAperture": 16,
+      "minFocusDistanceM": 0.5,
+      "apertureBlades": 8,
+      "meta": {
+        "verification": "community",
+        "sources": [
+          { "url": "local:user", "retrieved": "2026-12-25" }
+        ]
+      }
+    },
+    {
+      "origin": "user",
+      "kind": "kit",
+      "id": "user.kit-calle",
+      "name": "Kit Diario EOS R100",
+      "camera": "user.mi-r100",
+      "lenses": ["canon.rf-s-18-45mm-f4.5-6.3-is-stm", "user.helios-44-2"],
+      "adapters": ["generic.m42-rf"]
+    }
+  ]
+}

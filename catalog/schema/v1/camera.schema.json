@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scenecapture.io/schema/v1/camera.schema.json",
+  "title": "Camera Body Specification (v1)",
+  "type": "object",
+  "required": ["schemaVersion", "kind", "id", "brand", "model", "mount", "sensor", "meta"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "kind": { "const": "camera" },
+    "id": { "$ref": "common.schema.json#/$defs/id" },
+    "brand": { "type": "string", "minLength": 1 },
+    "model": { "type": "string", "minLength": 1 },
+    "aliases": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "releaseYear": {
+      "type": "integer",
+      "minimum": 1990,
+      "maximum": 2100
+    },
+    "mount": { "$ref": "common.schema.json#/$defs/id" },
+    "sensor": {
+      "type": "object",
+      "required": ["format", "widthMm", "heightMm"],
+      "properties": {
+        "format": { "$ref": "common.schema.json#/$defs/sensorFormat" },
+        "widthMm": { "$ref": "common.schema.json#/$defs/positiveMm" },
+        "heightMm": { "$ref": "common.schema.json#/$defs/positiveMm" },
+        "resolutionPx": {
+          "type": "object",
+          "required": ["w", "h"],
+          "properties": {
+            "w": { "type": "integer", "minimum": 1 },
+            "h": { "type": "integer", "minimum": 1 }
+          },
+          "additionalProperties": false
+        },
+        "cocMmOverride": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "cropModes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "widthMm", "heightMm"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "label": { "type": "string", "minLength": 1 },
+          "widthMm": { "$ref": "common.schema.json#/$defs/positiveMm" },
+          "heightMm": { "$ref": "common.schema.json#/$defs/positiveMm" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "iso": {
+      "type": "object",
+      "required": ["nativeMin", "nativeMax"],
+      "properties": {
+        "nativeMin": { "type": "integer", "minimum": 1 },
+        "nativeMax": { "type": "integer", "minimum": 1 },
+        "extendedMin": { "type": ["integer", "null"], "minimum": 1 },
+        "extendedMax": { "type": ["integer", "null"], "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "shutter": {
+      "type": "object",
+      "properties": {
+        "mechanicalFastestS": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "electronicFastestS": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "slowestS": { "type": ["number", "null"], "exclusiveMinimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "exposureStepEv": {
+      "enum": [0.3333, 0.5, 1]
+    },
+    "ibis": { "type": "boolean" },
+    "meta": { "$ref": "common.schema.json#/$defs/meta" }
+  },
+  "additionalProperties": false
+}
