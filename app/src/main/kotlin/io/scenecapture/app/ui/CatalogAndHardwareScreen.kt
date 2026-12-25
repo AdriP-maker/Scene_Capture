@@ -50,6 +50,7 @@ import io.scenecapture.core.catalog.MaxAperture
 import io.scenecapture.core.catalog.SourceRef
 import io.scenecapture.core.data.UserCatalogStore
 import io.scenecapture.core.thermal.ThermalBudget
+import io.scenecapture.core.thermal.ThermalLevel
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import java.time.LocalDate
@@ -361,9 +362,23 @@ private fun HardwareAndThermalSection(
                 },
                 style = MaterialTheme.typography.bodySmall,
             )
+            val thermalLabel = stringResource(
+                when (thermalBudget.level) {
+                    ThermalLevel.NOMINAL -> R.string.thermal_nominal
+                    ThermalLevel.LIGHT -> R.string.thermal_light
+                    ThermalLevel.MODERATE -> R.string.thermal_moderate
+                    ThermalLevel.SEVERE -> R.string.thermal_severe
+                    ThermalLevel.CRITICAL -> R.string.thermal_critical
+                }
+            )
+            val powerSaveSuffix = if (thermalBudget.powerSaveActive) {
+                " · ${stringResource(R.string.gear_power_save_active)}"
+            } else {
+                ""
+            }
             Text(
-                "${stringResource(R.string.gear_thermal_title)}: ${thermalBudget.level.labelEs} · " +
-                    "${thermalBudget.targetFpsMax} fps · máx. ${thermalBudget.maxPreviewWidth}×${thermalBudget.maxPreviewHeight}",
+                "${stringResource(R.string.gear_thermal_title)}: $thermalLabel · " +
+                    "${thermalBudget.targetFpsMax} fps · máx. ${thermalBudget.maxPreviewWidth}×${thermalBudget.maxPreviewHeight}$powerSaveSuffix",
                 style = MaterialTheme.typography.bodySmall,
             )
             report.probeWarning?.let {
@@ -435,8 +450,13 @@ private fun PhysicalLensDetailCard(lens: PhysicalLensInfo) {
 @Composable
 private fun HwLine(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        Text(value, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodySmall)
+        Text(
+            label,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f).padding(end = 12.dp),
+        )
+        Text(value, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodySmall, softWrap = false)
     }
 }
 
@@ -453,7 +473,10 @@ private fun NewKitDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.gear_new_kit)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nombre") })
                 Text("${defaultCam.brand} ${defaultCam.model} + ${defaultLens.model}", style = MaterialTheme.typography.bodySmall)
             }
@@ -490,7 +513,10 @@ private fun NewCameraOverrideDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.gear_new_camera)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Text("Basado en: ${base.id}", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Etiqueta / modelo") })
                 OutlinedTextField(value = cocText, onValueChange = { cocText = it }, label = { Text("CoC override (mm, opcional)") })
@@ -525,7 +551,10 @@ private fun NewLensDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.gear_new_lens)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 OutlinedTextField(value = brand, onValueChange = { brand = it }, label = { Text("Marca") })
                 OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("Modelo") })
                 OutlinedTextField(value = mount, onValueChange = { mount = it }, label = { Text("Montura (ej. canon.rf, m42.m42)") })
@@ -586,7 +615,10 @@ private fun NewAdapterDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.gear_new_adapter)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 OutlinedTextField(value = brand, onValueChange = { brand = it }, label = { Text("Marca") })
                 OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("Modelo") })
                 OutlinedTextField(value = lensMount, onValueChange = { lensMount = it }, label = { Text("Montura lente") })

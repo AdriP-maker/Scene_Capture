@@ -1,9 +1,13 @@
 package io.scenecapture.core.thermal
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,7 +17,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * `getThermalHeadroom(10)` (API 30+) y `isPowerSaveMode`.
  */
 class AndroidThermalMonitor(context: Context) {
-    private val powerManager = context.applicationContext.getSystemService(Context.POWER_SERVICE) as PowerManager
+    private val appContext = context.applicationContext
+    private val powerManager = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
     private val policy = ThermalGovernorPolicy()
 
     private val _budget = MutableStateFlow(readCurrentBudget(ThermalLevel.NOMINAL))
@@ -25,10 +30,24 @@ class AndroidThermalMonitor(context: Context) {
         _budget.value = readCurrentBudget(mapOsStatus(status))
     }
 
+    private val powerSaveReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == PowerManager.ACTION_POWER_SAVE_MODE_CHANGED) {
+                refresh()
+            }
+        }
+    }
+
     fun start() {
         if (registered) return
         _budget.value = readCurrentBudget(mapOsStatus(powerManager.currentThermalStatus))
         powerManager.addThermalStatusListener(statusListener)
+        ContextCompat.registerReceiver(
+            appContext,
+            powerSaveReceiver,
+            IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         registered = true
     }
 
@@ -39,6 +58,7 @@ class AndroidThermalMonitor(context: Context) {
         } catch (_: IllegalArgumentException) {
             // Ya había sido eliminado por el sistema.
         }
+        runCatching { appContext.unregisterReceiver(powerSaveReceiver) }
         registered = false
     }
 

@@ -37,6 +37,8 @@ class HorizonLevelMonitor(context: Context) : SensorEventListener {
     private val orientation = FloatArray(3)
     private var smoothRoll = 0f
     private var smoothPitch = 0f
+    private var lastEmittedRoll = Float.NaN
+    private var lastEmittedPitch = Float.NaN
     private var registered = false
 
     private val _reading = MutableStateFlow(
@@ -54,6 +56,8 @@ class HorizonLevelMonitor(context: Context) : SensorEventListener {
     fun stop() {
         if (!registered) return
         sensorManager.unregisterListener(this)
+        lastEmittedRoll = Float.NaN
+        lastEmittedPitch = Float.NaN
         registered = false
     }
 
@@ -84,11 +88,19 @@ class HorizonLevelMonitor(context: Context) : SensorEventListener {
         // Filtro paso-bajo suave (alpha = 0.18)
         smoothRoll += 0.18f * (rawRoll - smoothRoll)
         smoothPitch += 0.18f * (rawPitch - smoothPitch)
-        _reading.value = LevelReading(
-            rollDeg = smoothRoll,
-            pitchDeg = smoothPitch,
-            available = true,
-        )
+        if (
+            lastEmittedRoll.isNaN() ||
+            abs(smoothRoll - lastEmittedRoll) >= 0.1f ||
+            abs(smoothPitch - lastEmittedPitch) >= 0.1f
+        ) {
+            lastEmittedRoll = smoothRoll
+            lastEmittedPitch = smoothPitch
+            _reading.value = LevelReading(
+                rollDeg = smoothRoll,
+                pitchDeg = smoothPitch,
+                available = true,
+            )
+        }
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit

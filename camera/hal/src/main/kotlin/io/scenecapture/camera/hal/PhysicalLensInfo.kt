@@ -45,6 +45,7 @@ data class PhysicalLensInfo(
     val supportsDepthOutput: Boolean,
     val lockStrategy: PhysicalLockStrategy,
     val isDirectlyOpenable: Boolean,
+    val sensorOrientationDeg: Int = 90,
 ) {
     val primaryFocalMm: Float get() = focalLengthsMm.firstOrNull() ?: 0f
 

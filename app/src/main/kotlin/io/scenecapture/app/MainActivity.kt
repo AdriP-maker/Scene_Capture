@@ -17,6 +17,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -26,8 +27,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -37,6 +40,7 @@ import io.scenecapture.app.ui.CatalogAndHardwareScreen
 import io.scenecapture.app.ui.ExposureMeterScreen
 import io.scenecapture.app.ui.LiveFramingScreen
 import io.scenecapture.app.ui.theme.SceneCaptureTheme
+import io.scenecapture.camera.hal.selectionKey
 import io.scenecapture.core.catalog.CatalogRepository
 import io.scenecapture.core.data.UserPreferences
 import kotlinx.coroutines.launch
@@ -74,6 +78,8 @@ private fun SceneCaptureApp(container: AppContainer) {
     val thermalBudget by container.thermalMonitor.budget.collectAsState()
 
     var selectedTab by remember { mutableIntStateOf(0) }
+    var meterUseLiveEv by remember { mutableStateOf(true) }
+    var isResumed by remember { mutableStateOf(true) }
     var hasCameraPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -121,10 +127,12 @@ private fun SceneCaptureApp(container: AppContainer) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
+                    isResumed = true
                     container.thermalMonitor.start()
                     container.horizonLevelMonitor.start()
                 }
                 Lifecycle.Event.ON_PAUSE -> {
+                    isResumed = false
                     container.cameraController.close()
                     container.horizonLevelMonitor.stop()
                     container.thermalMonitor.stop()
@@ -138,12 +146,45 @@ private fun SceneCaptureApp(container: AppContainer) {
         }
     }
 
+    val meterLens = prefs.pinnedPhysicalLensKey?.let { key ->
+        cameraReport.backLenses.firstOrNull { it.selectionKey() == key }
+    } ?: cameraReport.mainBackLens ?: cameraReport.backLenses.firstOrNull()
+
+    LaunchedEffect(
+        selectedTab,
+        meterUseLiveEv,
+        hasCameraPermission,
+        thermalBudget.pauseCamera,
+        meterLens?.selectionKey(),
+        isResumed,
+    ) {
+        if (isResumed && selectedTab == 2 && meterUseLiveEv && hasCameraPermission && !thermalBudget.pauseCamera && meterLens != null) {
+            container.cameraController.setHeadlessMetering(enabled = true, lens = meterLens)
+        } else {
+            container.cameraController.setHeadlessMetering(enabled = false, lens = null)
+        }
+    }
+
+    LaunchedEffect(prefs.spotMetering, thermalBudget) {
+        container.cameraController.updateSettings(
+            spotMetering = prefs.spotMetering,
+            budget = thermalBudget,
+        )
+    }
+
     val flavorBadge = if (BuildConfig.ALLOW_PROPRIETARY_DEPTH) "FULL" else "FOSS"
+    val compactNav = LocalConfiguration.current.fontScale >= 1.35f
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("${stringResource(R.string.app_name)} · $flavorBadge") },
+                title = {
+                    Text(
+                        "${stringResource(R.string.app_name)} · $flavorBadge",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
                 colors = TopAppBarDefaults.topAppBarColors(),
             )
         },
@@ -153,25 +194,53 @@ private fun SceneCaptureApp(container: AppContainer) {
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
                     icon = { Text("⌖") },
-                    label = { Text(stringResource(R.string.nav_visor)) },
+                    label = {
+                        Text(
+                            stringResource(R.string.nav_visor),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                 )
                 NavigationBarItem(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
                     icon = { Text("ƒ") },
-                    label = { Text(stringResource(R.string.nav_optics)) },
+                    label = {
+                        Text(
+                            stringResource(R.string.nav_optics),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                 )
                 NavigationBarItem(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
                     icon = { Text("EV") },
-                    label = { Text(stringResource(R.string.nav_meter)) },
+                    label = {
+                        Text(
+                            stringResource(if (compactNav) R.string.nav_meter_short else R.string.nav_meter),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                 )
                 NavigationBarItem(
                     selected = selectedTab == 3,
                     onClick = { selectedTab = 3 },
                     icon = { Text("▤") },
-                    label = { Text(stringResource(R.string.nav_gear)) },
+                    label = {
+                        Text(
+                            stringResource(R.string.nav_gear),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                 )
             }
         },
@@ -189,11 +258,13 @@ private fun SceneCaptureApp(container: AppContainer) {
                 prefs = prefs,
                 onGuideChange = { g -> scope.launch { container.preferencesRepository.setCompositionGuide(g) } },
                 onAspectChange = { m -> scope.launch { container.preferencesRepository.setAspectMask(m) } },
+                onFrameOrientationChange = { o -> scope.launch { container.preferencesRepository.setFrameOrientation(o) } },
                 onSafeZonesToggle = { e -> scope.launch { container.preferencesRepository.setShowSafeZones(e) } },
                 onSpotMeteringToggle = { e -> scope.launch { container.preferencesRepository.setSpotMetering(e) } },
                 onPinLens = { k -> scope.launch { container.preferencesRepository.setPinnedPhysicalLensKey(k) } },
                 report = cameraReport,
                 hasCameraPermission = hasCameraPermission,
+                isResumed = isResumed,
                 onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
                 sessionState = sessionState,
                 cameraController = container.cameraController,
@@ -233,6 +304,11 @@ private fun SceneCaptureApp(container: AppContainer) {
                 simulatedAperture = safeAperture,
                 spotMetering = prefs.spotMetering,
                 onSpotMeteringToggle = { e -> scope.launch { container.preferencesRepository.setSpotMetering(e) } },
+                useLiveEv = meterUseLiveEv,
+                onUseLiveEvChange = { meterUseLiveEv = it },
+                hasCameraPermission = hasCameraPermission,
+                onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                thermalBudget = thermalBudget,
                 sessionState = sessionState,
                 modifier = Modifier.padding(innerPadding),
             )

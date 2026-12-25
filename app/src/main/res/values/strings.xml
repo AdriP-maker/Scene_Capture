@@ -4,6 +4,7 @@
     <string name="nav_visor">Visor</string>
     <string name="nav_optics">Óptica</string>
     <string name="nav_meter">Exposímetro</string>
+    <string name="nav_meter_short">Luz</string>
     <string name="nav_gear">Equipo</string>
 
     <string name="action_grant_camera">Conceder cámara</string>
@@ -27,6 +28,17 @@
     <string name="visor_guide">Guía</string>
     <string name="visor_aspect">Aspecto</string>
     <string name="visor_level_ok">NIVEL</string>
+    <string name="visor_power_save_badge">Ahorro</string>
+    <string name="visor_frame_orientation">Encuadre</string>
+    <string name="frame_orient_landscape">Horizontal</string>
+    <string name="frame_orient_portrait">Vertical</string>
+    <string name="frame_orient_auto">Según giro</string>
+
+    <string name="thermal_nominal">Nominal</string>
+    <string name="thermal_light">Templado</string>
+    <string name="thermal_moderate">Moderado</string>
+    <string name="thermal_severe">Alto</string>
+    <string name="thermal_critical">Crítico</string>
 
     <string name="guide_none">Sin guía</string>
     <string name="guide_thirds">Tercios</string>
@@ -48,6 +60,9 @@
     <string name="meter_title">Exposímetro (modo directo)</string>
     <string name="meter_live_source">En vivo (sensor físico)</string>
     <string name="meter_manual_source">EV100 manual</string>
+    <string name="meter_sensor_paused_no_perm">Sin permiso de cámara — usando EV100 manual</string>
+    <string name="meter_sensor_paused_thermal">Cámara en pausa térmica — usando EV100 manual</string>
+    <string name="meter_sensor_warming_up">Iniciando medición del sensor físico…</string>
     <string name="meter_spot_toggle">Medición puntual (12 %)</string>
     <string name="meter_mode_p">Programa (P)</string>
     <string name="meter_mode_av">Prioridad Apertura (Av)</string>
@@ -68,5 +83,6 @@
     <string name="gear_import_ok">Importado: %1$d elemento(s)</string>
     <string name="gear_export_ok">Bundle exportado correctamente</string>
     <string name="gear_thermal_title">Gobernador térmico</string>
+    <string name="gear_power_save_active">ahorro de batería activo</string>
     <string name="gear_no_back_lenses">No se detectaron cámaras traseras accesibles en este entorno.</string>
 </resources>

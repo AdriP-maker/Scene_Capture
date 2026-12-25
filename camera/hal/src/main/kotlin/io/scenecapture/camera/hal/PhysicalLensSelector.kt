@@ -27,9 +27,13 @@ object PhysicalLensSelector {
         simulatedHfovDeg: Double,
         simulatedVfovDeg: Double,
         pinnedKey: String? = null,
+        swapHardwareAxes: Boolean = false,
     ): PhysicalLensSelection? {
         val valid = lenses.filter { it.hfovDeg > 0.1 && it.vfovDeg > 0.1 }
         if (valid.isEmpty()) return null
+
+        fun hwHfov(lens: PhysicalLensInfo): Double = if (swapHardwareAxes) lens.vfovDeg else lens.hfovDeg
+        fun hwVfov(lens: PhysicalLensInfo): Double = if (swapHardwareAxes) lens.hfovDeg else lens.vfovDeg
 
         if (pinnedKey != null) {
             val pinned = valid.firstOrNull { it.selectionKey() == pinnedKey }
@@ -39,8 +43,8 @@ object PhysicalLensSelector {
                     mapping = FrameMapping.mapSimulatedToHardwareFov(
                         simulatedHfovDeg = simulatedHfovDeg,
                         simulatedVfovDeg = simulatedVfovDeg,
-                        hardwareHfovDeg = pinned.hfovDeg,
-                        hardwareVfovDeg = pinned.vfovDeg,
+                        hardwareHfovDeg = hwHfov(pinned),
+                        hardwareVfovDeg = hwVfov(pinned),
                     ),
                     isManuallyPinned = true,
                 )
@@ -51,14 +55,14 @@ object PhysicalLensSelector {
             lens to FrameMapping.mapSimulatedToHardwareFov(
                 simulatedHfovDeg = simulatedHfovDeg,
                 simulatedVfovDeg = simulatedVfovDeg,
-                hardwareHfovDeg = lens.hfovDeg,
-                hardwareVfovDeg = lens.vfovDeg,
+                hardwareHfovDeg = hwHfov(lens),
+                hardwareVfovDeg = hwVfov(lens),
             )
         }
 
         val fitting = candidates
             .filter { (_, mapping) -> mapping is FrameMappingResult.FitsInsideHardware }
-            .minByOrNull { (lens, _) -> lens.hfovDeg }
+            .minByOrNull { (lens, _) -> hwHfov(lens) }
 
         if (fitting != null) {
             return PhysicalLensSelection(
@@ -68,7 +72,7 @@ object PhysicalLensSelector {
             )
         }
 
-        val widest = candidates.maxBy { (lens, _) -> lens.hfovDeg }
+        val widest = candidates.maxBy { (lens, _) -> hwHfov(lens) }
         return PhysicalLensSelection(
             lens = widest.first,
             mapping = widest.second,

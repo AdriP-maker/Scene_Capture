@@ -72,4 +72,24 @@ class PhysicalLensSelectorTest {
         assertEquals("uw", sel!!.lens.physicalCameraId)
         assertTrue(sel.isManuallyPinned)
     }
+
+    @Test
+    fun `en vertical intercambia ejes del sensor y salta al ultra gran angular si main no cubre 18mm horizontal`() {
+        val s23Like = listOf(
+            fakeLens("uw", 2.2f, 5.6f, 4.2f),     // ~103.7° × 87.3° -> vertical: 87.3° H × 103.7° V
+            fakeLens("main", 5.4f, 8.16f, 6.12f), // ~74.1° × 59.1° -> vertical: 59.1° H × 74.1° V
+            fakeLens("tele", 7.0f, 3.65f, 2.74f), // ~29.2° × 22.1°
+        )
+        // Canon EOS R100 @ 18mm horizontal 3:2 (~63.6° H × 45.0° V)
+        val r100Wide = Fov.computeFov(22.3, 14.9, 18.0)
+        val sel = PhysicalLensSelector.selectOptimalLens(
+            lenses = s23Like,
+            simulatedHfovDeg = r100Wide.horizontalDeg,
+            simulatedVfovDeg = r100Wide.verticalDeg,
+            swapHardwareAxes = true,
+        )
+        assertNotNull(sel)
+        assertEquals("uw", sel!!.lens.physicalCameraId)
+        assertTrue(sel.mapping is FrameMappingResult.FitsInsideHardware)
+    }
 }

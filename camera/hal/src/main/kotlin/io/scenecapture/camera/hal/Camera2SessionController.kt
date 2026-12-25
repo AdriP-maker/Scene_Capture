@@ -18,6 +18,7 @@ import android.hardware.camera2.TotalCaptureResult
 import android.hardware.camera2.params.MeteringRectangle
 import android.hardware.camera2.params.OutputConfiguration
 import android.hardware.camera2.params.SessionConfiguration
+import android.media.ImageReader
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
@@ -38,6 +39,8 @@ import java.util.concurrent.Executor
 /**
  * Controlador Camera2 real con:
  * - `HandlerThread` dedicado para evitar bloquear el main thread.
+ * - Reconciliación idempotente con generación (`openGeneration`) para evitar dobles aperturas.
+ * - Modo headless de medición mediante `ImageReader` YUV (para pestaña `Exposímetro`).
  * - Cascada de 3 niveles de bloqueo de lente físico (`PHYSICAL_STREAM_ON_LOGICAL` →
  *   `DIRECT_PHYSICAL_CAMERA_ID` → `ZOOM_RATIO_WATCHDOG_FALLBACK`).
  * - Lectura priorizada de `TotalCaptureResult.getPhysicalCameraResults()`.
@@ -60,10 +63,16 @@ class Camera2SessionController(
     private var cameraDevice: CameraDevice? = null
     private var captureSession: CameraCaptureSession? = null
     private var activeSurfaceHolder: SurfaceHolder? = null
+    private var desiredLens: PhysicalLensInfo? = null
+    private var headlessMeteringEnabled: Boolean = false
+    private var headlessImageReader: ImageReader? = null
     private var activeLens: PhysicalLensInfo? = null
     private var activeStrategy: PhysicalLockStrategy? = null
     private var activeStream: SelectedPreviewStream? = null
     private var activeCropArray: Rect? = null
+    private var activeTargetSignature: String? = null
+    private var isOpening: Boolean = false
+    private var openGeneration: Int = 0
 
     private var spotMetering: Boolean = false
     private var manualFocusDiopters: Float? = null
@@ -76,13 +85,24 @@ class Camera2SessionController(
         synchronized(lock) {
             activeSurfaceHolder = holder
         }
+        reconcileSession()
     }
 
     fun detachSurface() {
         synchronized(lock) {
             activeSurfaceHolder = null
         }
-        close()
+        reconcileSession()
+    }
+
+    fun setHeadlessMetering(enabled: Boolean, lens: PhysicalLensInfo?) {
+        synchronized(lock) {
+            headlessMeteringEnabled = enabled
+            if (lens != null) {
+                desiredLens = lens
+            }
+        }
+        reconcileSession()
     }
 
     fun updateSettings(
@@ -91,25 +111,28 @@ class Camera2SessionController(
         budget: ThermalBudget = this.thermalBudget,
     ) {
         val shouldPause = budget.pauseCamera
-        val fpsChanged = budget.targetFpsMax != this.thermalBudget.targetFpsMax ||
+        val wasPaused = thermalBudget.pauseCamera
+        val changed = spotMetering != this.spotMetering ||
+            manualFocusDiopters != this.manualFocusDiopters ||
+            budget.targetFpsMax != this.thermalBudget.targetFpsMax ||
             budget.targetFpsMin != this.thermalBudget.targetFpsMin
         this.spotMetering = spotMetering
         this.manualFocusDiopters = manualFocusDiopters
         this.thermalBudget = budget
 
         if (shouldPause) {
-            close()
+            closeInternal(keepDesired = true)
             _sessionState.value = CameraSessionState.PausedThermal
             return
         }
 
-        val currentLens = activeLens
-        if (currentLens != null && cameraDevice != null && captureSession != null) {
-            if (fpsChanged) {
-                startRepeatingRequest()
-            } else {
-                startRepeatingRequest()
-            }
+        if (wasPaused) {
+            reconcileSession()
+            return
+        }
+
+        if (changed && cameraDevice != null && captureSession != null) {
+            startRepeatingRequest()
         }
     }
 
@@ -133,45 +156,130 @@ class Camera2SessionController(
         )
     }
 
+    private fun selectHeadlessMeteringStreamFor(lens: PhysicalLensInfo): SelectedPreviewStream {
+        val targetId = lens.physicalCameraId ?: lens.logicalCameraId
+        val chars = runCatching { manager.getCameraCharacteristics(targetId) }.getOrNull()
+            ?: runCatching { manager.getCameraCharacteristics(lens.logicalCameraId) }.getOrNull()
+        val map = chars?.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+        val sizes = map?.getOutputSizes(ImageFormat.YUV_420_888)
+            ?.map { PreviewDimensions(it.width, it.height) }
+            .orEmpty()
+        val smallestEligible = sizes
+            .filter { maxOf(it.width, it.height) >= 320 && minOf(it.width, it.height) >= 240 }
+            .minByOrNull { it.area }
+            ?: sizes.minByOrNull { it.area }
+            ?: PreviewDimensions(640, 480)
+        return PreviewSizeSelector.chooseBestSize(
+            availableSizes = listOf(smallestEligible),
+            lens = lens,
+            maxWidth = maxOf(smallestEligible.width, 640),
+            maxHeight = maxOf(smallestEligible.height, 480),
+        )
+    }
+
     override fun lockAndOpen(lens: PhysicalLensInfo) {
+        synchronized(lock) {
+            desiredLens = lens
+        }
+        reconcileSession()
+    }
+
+    private fun reconcileSession() {
+        val snapshot = synchronized(lock) {
+            Triple(desiredLens, activeSurfaceHolder, headlessMeteringEnabled)
+        }
+        val lens = snapshot.first
+        val holder = snapshot.second
+        val headless = snapshot.third
+
         if (thermalBudget.pauseCamera) {
+            closeInternal(keepDesired = true)
             _sessionState.value = CameraSessionState.PausedThermal
             return
         }
+
         val granted = ContextCompat.checkSelfPermission(appContext, Manifest.permission.CAMERA) ==
             PackageManager.PERMISSION_GRANTED
         if (!granted) {
-            _sessionState.value = CameraSessionState.Error("Permiso CAMERA requerido")
+            closeInternal(keepDesired = true)
+            _sessionState.value = if (holder != null || headless) {
+                CameraSessionState.Error("Permiso CAMERA requerido")
+            } else {
+                CameraSessionState.Idle
+            }
             return
         }
 
-        val holder = synchronized(lock) { activeSurfaceHolder }
-        val surface = holder?.surface
-        if (surface == null || !surface.isValid) {
-            activeLens = lens
+        val previewSurface = holder?.surface?.takeIf { it.isValid }
+        val usePreview = previewSurface != null && lens != null
+        val useHeadless = !usePreview && headless && lens != null
+
+        if (!usePreview && !useHeadless) {
+            closeInternal(keepDesired = lens != null)
             return
         }
 
-        close()
+        val selectedLens = lens!!
+        val stream = if (usePreview) {
+            selectBestStreamFor(selectedLens)
+        } else {
+            selectHeadlessMeteringStreamFor(selectedLens)
+        }
+        val targetSurfaceTag = if (usePreview) {
+            "preview:${System.identityHashCode(previewSurface)}"
+        } else {
+            "headless"
+        }
+        val signature = "${selectedLens.selectionKey()}|$targetSurfaceTag|${stream.width}x${stream.height}"
+
+        synchronized(lock) {
+            if (signature == activeTargetSignature && (cameraDevice != null || isOpening)) {
+                return
+            }
+        }
+
+        closeInternal(keepDesired = true)
         ensureBackgroundThread()
 
-        val stream = selectBestStreamFor(lens)
-        holder.setFixedSize(stream.width, stream.height)
-        activeLens = lens
-        activeStream = stream
+        val gen: Int
+        val targetSurface: Surface
+        if (usePreview && holder != null && previewSurface != null) {
+            holder.setFixedSize(stream.width, stream.height)
+            targetSurface = previewSurface
+        } else {
+            val handler = backgroundHandler ?: return
+            val reader = ImageReader.newInstance(stream.width, stream.height, ImageFormat.YUV_420_888, 2)
+            reader.setOnImageAvailableListener({ r ->
+                r.acquireLatestImage()?.close()
+            }, handler)
+            synchronized(lock) {
+                headlessImageReader = reader
+            }
+            targetSurface = reader.surface
+        }
+
+        synchronized(lock) {
+            openGeneration += 1
+            gen = openGeneration
+            activeLens = selectedLens
+            activeStream = stream
+            activeTargetSignature = signature
+            isOpening = true
+        }
 
         val startStrategy = when {
-            lens.physicalCameraId != null && lens.hardwareSupportTier.supportsFullPhysicalControl ->
+            selectedLens.physicalCameraId != null && selectedLens.hardwareSupportTier.supportsFullPhysicalControl ->
                 PhysicalLockStrategy.PHYSICAL_STREAM_ON_LOGICAL
-            lens.isDirectlyOpenable && lens.physicalCameraId != null ->
+            selectedLens.isDirectlyOpenable && selectedLens.physicalCameraId != null ->
                 PhysicalLockStrategy.DIRECT_PHYSICAL_CAMERA_ID
             else -> PhysicalLockStrategy.ZOOM_RATIO_WATCHDOG_FALLBACK
         }
-        openWithStrategy(lens, startStrategy, surface, stream)
+        openWithStrategy(gen, selectedLens, startStrategy, targetSurface, stream)
     }
 
     @SuppressLint("MissingPermission")
     private fun openWithStrategy(
+        gen: Int,
         lens: PhysicalLensInfo,
         strategy: PhysicalLockStrategy,
         surface: Surface,
@@ -183,41 +291,74 @@ class Camera2SessionController(
         } else {
             lens.logicalCameraId
         }
-        activeStrategy = strategy
-        activeCropArray = runCatching {
-            manager.getCameraCharacteristics(cameraIdToOpen)
-                .get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
-        }.getOrNull()
+        synchronized(lock) {
+            if (gen != openGeneration) return
+            activeStrategy = strategy
+            activeCropArray = runCatching {
+                manager.getCameraCharacteristics(cameraIdToOpen)
+                    .get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
+            }.getOrNull()
+        }
 
         try {
             manager.openCamera(
                 cameraIdToOpen,
                 object : CameraDevice.StateCallback() {
                     override fun onOpened(device: CameraDevice) {
-                        cameraDevice = device
-                        createSessionForStrategy(device, lens, strategy, surface, stream)
+                        val stale = synchronized(lock) {
+                            if (gen != openGeneration) {
+                                true
+                            } else {
+                                cameraDevice = device
+                                false
+                            }
+                        }
+                        if (stale) {
+                            device.close()
+                            return
+                        }
+                        createSessionForStrategy(gen, device, lens, strategy, surface, stream)
                     }
 
                     override fun onDisconnected(device: CameraDevice) {
                         device.close()
-                        if (cameraDevice == device) cameraDevice = null
-                        _sessionState.value = CameraSessionState.Idle
+                        val matches = synchronized(lock) {
+                            if (gen == openGeneration && cameraDevice == device) {
+                                cameraDevice = null
+                                isOpening = false
+                                activeTargetSignature = null
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                        if (matches) {
+                            _sessionState.value = CameraSessionState.Idle
+                        }
                     }
 
                     override fun onError(device: CameraDevice, error: Int) {
                         device.close()
-                        if (cameraDevice == device) cameraDevice = null
-                        fallbackFrom(lens, strategy, surface, stream, "Camera2 error $error")
+                        val stale = synchronized(lock) {
+                            if (cameraDevice == device) cameraDevice = null
+                            gen != openGeneration
+                        }
+                        if (stale) return
+                        fallbackFrom(gen, lens, strategy, surface, stream, "Camera2 error $error")
                     }
                 },
                 handler,
             )
         } catch (e: Exception) {
-            fallbackFrom(lens, strategy, surface, stream, e.message ?: "openCamera failed")
+            val stale = synchronized(lock) { gen != openGeneration }
+            if (!stale) {
+                fallbackFrom(gen, lens, strategy, surface, stream, e.message ?: "openCamera failed")
+            }
         }
     }
 
     private fun createSessionForStrategy(
+        gen: Int,
         device: CameraDevice,
         lens: PhysicalLensInfo,
         strategy: PhysicalLockStrategy,
@@ -236,11 +377,19 @@ class Camera2SessionController(
             executor,
             object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(session: CameraCaptureSession) {
-                    if (cameraDevice != device) {
+                    val stale = synchronized(lock) {
+                        if (gen != openGeneration || cameraDevice != device) {
+                            true
+                        } else {
+                            captureSession = session
+                            isOpening = false
+                            false
+                        }
+                    }
+                    if (stale) {
                         session.close()
                         return
                     }
-                    captureSession = session
                     _sessionState.value = CameraSessionState.Open(
                         lens = lens,
                         lockStrategy = strategy,
@@ -251,7 +400,9 @@ class Camera2SessionController(
 
                 override fun onConfigureFailed(session: CameraCaptureSession) {
                     session.close()
-                    fallbackFrom(lens, strategy, surface, stream, "onConfigureFailed")
+                    val stale = synchronized(lock) { gen != openGeneration }
+                    if (stale) return
+                    fallbackFrom(gen, lens, strategy, surface, stream, "onConfigureFailed")
                 }
             },
         )
@@ -266,8 +417,10 @@ class Camera2SessionController(
 
         if (!supported && strategy == PhysicalLockStrategy.PHYSICAL_STREAM_ON_LOGICAL) {
             device.close()
-            cameraDevice = null
-            fallbackFrom(lens, strategy, surface, stream, "Configuración de stream físico no soportada")
+            synchronized(lock) {
+                if (cameraDevice == device) cameraDevice = null
+            }
+            fallbackFrom(gen, lens, strategy, surface, stream, "Configuración de stream físico no soportada")
             return
         }
 
@@ -275,12 +428,15 @@ class Camera2SessionController(
             device.createCaptureSession(sessionConfig)
         } catch (e: Exception) {
             device.close()
-            cameraDevice = null
-            fallbackFrom(lens, strategy, surface, stream, e.message ?: "createCaptureSession failed")
+            synchronized(lock) {
+                if (cameraDevice == device) cameraDevice = null
+            }
+            fallbackFrom(gen, lens, strategy, surface, stream, e.message ?: "createCaptureSession failed")
         }
     }
 
     private fun fallbackFrom(
+        gen: Int,
         lens: PhysicalLensInfo,
         failedStrategy: PhysicalLockStrategy,
         surface: Surface,
@@ -301,19 +457,41 @@ class Camera2SessionController(
             PhysicalLockStrategy.ZOOM_RATIO_WATCHDOG_FALLBACK -> null
         }
 
+        val stillCurrent = synchronized(lock) { gen == openGeneration }
+        if (!stillCurrent) return
+
         if (next != null && surface.isValid) {
-            openWithStrategy(lens, next, surface, stream)
+            openWithStrategy(gen, lens, next, surface, stream)
         } else {
+            synchronized(lock) {
+                isOpening = false
+                activeTargetSignature = null
+            }
             _sessionState.value = CameraSessionState.Error(reason)
         }
     }
 
     private fun startRepeatingRequest() {
-        val device = cameraDevice ?: return
-        val session = captureSession ?: return
-        val lens = activeLens ?: return
-        val surface = synchronized(lock) { activeSurfaceHolder?.surface } ?: return
-        val handler = backgroundHandler ?: return
+        val device: CameraDevice
+        val session: CameraCaptureSession
+        val lens: PhysicalLensInfo
+        val surface: Surface
+        val strategy: PhysicalLockStrategy?
+        val cropArray: Rect?
+        val handler: Handler
+        val gen: Int
+        synchronized(lock) {
+            device = cameraDevice ?: return
+            session = captureSession ?: return
+            lens = activeLens ?: return
+            surface = activeSurfaceHolder?.surface?.takeIf { it.isValid }
+                ?: headlessImageReader?.surface?.takeIf { it.isValid }
+                ?: return
+            strategy = activeStrategy
+            cropArray = activeCropArray
+            handler = backgroundHandler ?: return
+            gen = openGeneration
+        }
 
         try {
             val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
@@ -342,7 +520,6 @@ class Camera2SessionController(
 
             // Medición puntual central (12 % del active array) si está activa y soportada
             val maxAeRegions = chars?.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AE) ?: 0
-            val cropArray = activeCropArray
             if (spotMetering && maxAeRegions > 0 && cropArray != null) {
                 val halfW = (cropArray.width() * 0.06f).toInt().coerceAtLeast(1)
                 val halfH = (cropArray.height() * 0.06f).toInt().coerceAtLeast(1)
@@ -361,7 +538,7 @@ class Camera2SessionController(
             }
 
             // Fijar zoom 1.0x en modo fallback lógico (API 30+: CONTROL_ZOOM_RATIO)
-            if (activeStrategy == PhysicalLockStrategy.ZOOM_RATIO_WATCHDOG_FALLBACK) {
+            if (strategy == PhysicalLockStrategy.ZOOM_RATIO_WATCHDOG_FALLBACK) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, 1.0f)
                 } else if (cropArray != null) {
@@ -377,25 +554,34 @@ class Camera2SessionController(
                         request: CaptureRequest,
                         result: TotalCaptureResult,
                     ) {
-                        emitFrameMeta(result)
+                        emitFrameMeta(gen, result)
                     }
                 },
                 handler,
             )
         } catch (e: Exception) {
-            _sessionState.value = CameraSessionState.Error(e.message ?: "Error al iniciar preview")
+            val stillCurrent = synchronized(lock) { gen == openGeneration }
+            if (stillCurrent) {
+                _sessionState.value = CameraSessionState.Error(e.message ?: "Error al iniciar preview")
+            }
         }
     }
 
-    private fun emitFrameMeta(total: TotalCaptureResult) {
+    private fun emitFrameMeta(gen: Int, total: TotalCaptureResult) {
         val now = SystemClock.elapsedRealtime()
         val minIntervalMs = (1000L / thermalBudget.uiFrameUpdateHz.coerceAtLeast(1))
         if (now - lastFrameEmitMs < minIntervalMs) return
         lastFrameEmitMs = now
 
-        val lens = activeLens ?: return
-        val stream = activeStream ?: return
-        val strategy = activeStrategy ?: return
+        val lens: PhysicalLensInfo
+        val stream: SelectedPreviewStream
+        val strategy: PhysicalLockStrategy
+        synchronized(lock) {
+            if (gen != openGeneration) return
+            lens = activeLens ?: return
+            stream = activeStream ?: return
+            strategy = activeStrategy ?: return
+        }
 
         val physicalId = lens.physicalCameraId
         val activePhysReported = total.get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID)
@@ -455,12 +641,15 @@ class Camera2SessionController(
             timestampMs = now,
         )
 
-        _sessionState.value = CameraSessionState.Open(
-            lens = lens,
-            lockStrategy = strategy,
-            stream = stream,
-            lastFrame = meta,
-        )
+        val stillCurrent = synchronized(lock) { gen == openGeneration }
+        if (stillCurrent) {
+            _sessionState.value = CameraSessionState.Open(
+                lens = lens,
+                lockStrategy = strategy,
+                stream = stream,
+                lastFrame = meta,
+            )
+        }
     }
 
     private fun chooseFpsRange(
@@ -474,24 +663,53 @@ class Camera2SessionController(
         }
     }
 
-    override fun close() {
+    private fun closeInternal(keepDesired: Boolean) {
+        val oldSession: CameraCaptureSession?
+        val oldDevice: CameraDevice?
+        val oldReader: ImageReader?
+        synchronized(lock) {
+            openGeneration += 1
+            oldSession = captureSession
+            oldDevice = cameraDevice
+            oldReader = headlessImageReader
+            captureSession = null
+            cameraDevice = null
+            headlessImageReader = null
+            activeLens = null
+            activeStrategy = null
+            activeStream = null
+            activeTargetSignature = null
+            isOpening = false
+            if (!keepDesired) {
+                desiredLens = null
+            }
+        }
         try {
-            captureSession?.stopRepeating()
+            oldSession?.stopRepeating()
         } catch (_: Exception) {
         }
         try {
-            captureSession?.close()
+            oldSession?.close()
         } catch (_: Exception) {
         }
-        captureSession = null
         try {
-            cameraDevice?.close()
+            oldDevice?.close()
         } catch (_: Exception) {
         }
-        cameraDevice = null
+        try {
+            oldReader?.close()
+        } catch (_: Exception) {
+        }
         if (_sessionState.value is CameraSessionState.Open) {
             _sessionState.value = CameraSessionState.Idle
         }
+    }
+
+    override fun close() {
+        synchronized(lock) {
+            headlessMeteringEnabled = false
+        }
+        closeInternal(keepDesired = false)
     }
 
     fun release() {

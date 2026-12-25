@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -36,6 +37,7 @@ import io.scenecapture.core.exposure.ExposureMode
 import io.scenecapture.core.exposure.ExposureSolver
 import io.scenecapture.core.optics.Equivalence
 import io.scenecapture.core.optics.Fov
+import io.scenecapture.core.thermal.ThermalBudget
 import kotlin.math.abs
 
 private enum class MeterTabMode { PROGRAM, APERTURE_PRIORITY, SHUTTER_PRIORITY }
@@ -48,11 +50,15 @@ fun ExposureMeterScreen(
     simulatedAperture: Double,
     spotMetering: Boolean,
     onSpotMeteringToggle: (Boolean) -> Unit,
+    useLiveEv: Boolean,
+    onUseLiveEvChange: (Boolean) -> Unit,
+    hasCameraPermission: Boolean,
+    onRequestPermission: () -> Unit,
+    thermalBudget: ThermalBudget,
     sessionState: CameraSessionState,
     modifier: Modifier = Modifier,
 ) {
     val liveMeta = (sessionState as? CameraSessionState.Open)?.lastFrame
-    var useLiveEv by remember { mutableStateOf(true) }
     var manualEv100 by remember { mutableDoubleStateOf(12.0) }
     var mode by remember { mutableStateOf(MeterTabMode.PROGRAM) }
     var targetIsoIndex by remember { mutableIntStateOf(0) }
@@ -118,12 +124,12 @@ fun ExposureMeterScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = useLiveEv,
-                onClick = { useLiveEv = true },
+                onClick = { onUseLiveEvChange(true) },
                 label = { Text(stringResource(R.string.meter_live_source)) },
             )
             FilterChip(
                 selected = !useLiveEv,
-                onClick = { useLiveEv = false },
+                onClick = { onUseLiveEvChange(false) },
                 label = { Text(stringResource(R.string.meter_manual_source)) },
             )
         }
@@ -146,6 +152,43 @@ fun ExposureMeterScreen(
                             "ISO ${liveMeta.isoSensitivity ?: "—"} (boost ${liveMeta.postRawBoost}%)",
                         style = MaterialTheme.typography.bodySmall,
                     )
+                } else if (useLiveEv && !hasCameraPermission) {
+                    Text(
+                        stringResource(R.string.meter_sensor_paused_no_perm),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Button(onClick = onRequestPermission) {
+                        Text(stringResource(R.string.action_grant_camera))
+                    }
+                    Slider(
+                        value = manualEv100.toFloat(),
+                        onValueChange = {
+                            onUseLiveEvChange(false)
+                            manualEv100 = it.toDouble()
+                        },
+                        valueRange = -2f..18f,
+                    )
+                } else if (useLiveEv && thermalBudget.pauseCamera) {
+                    Text(
+                        stringResource(R.string.meter_sensor_paused_thermal),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Slider(
+                        value = manualEv100.toFloat(),
+                        onValueChange = {
+                            onUseLiveEvChange(false)
+                            manualEv100 = it.toDouble()
+                        },
+                        valueRange = -2f..18f,
+                    )
+                } else if (useLiveEv) {
+                    Text(
+                        stringResource(R.string.meter_sensor_warming_up),
+                        color = MaterialTheme.colorScheme.secondary,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 } else {
                     Text(
                         "EV100 manual: ${fmt(manualEv100, 1)}",
@@ -154,7 +197,7 @@ fun ExposureMeterScreen(
                     Slider(
                         value = manualEv100.toFloat(),
                         onValueChange = {
-                            useLiveEv = false
+                            onUseLiveEvChange(false)
                             manualEv100 = it.toDouble()
                         },
                         valueRange = -2f..18f,

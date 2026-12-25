@@ -210,7 +210,7 @@ fun CalculatorScreen(
 
                 Text(
                     "Apertura: f/${fmt(effectiveSelectedF, 1)} " +
-                        "(máx. f/${fmt(minAvailableF, 1)} · eq. DoF: f/${fmt(eqDofF, 1)})"
+                        "(máx.\u00A0f/${fmt(minAvailableF, 1)} · eq.\u00A0DoF:\u00A0f/${fmt(eqDofF, 1)})"
                 )
                 Slider(
                     value = effectiveSelectedF.toFloat(),
@@ -376,7 +376,11 @@ private fun InfoBanner(text: String) {
 @Composable
 private fun MetricRow(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, fontWeight = FontWeight.Medium)
+        Text(
+            label,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f).padding(end = 12.dp),
+        )
+        Text(value, fontWeight = FontWeight.Medium, softWrap = false)
     }
 }

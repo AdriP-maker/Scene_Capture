@@ -30,6 +30,12 @@ enum class AspectMask(val ratio: Double?) {
     PORTRAIT_4_5(4.0 / 5.0),
 }
 
+enum class SimulatedFrameOrientation {
+    LANDSCAPE,
+    PORTRAIT,
+    FOLLOW_DEVICE,
+}
+
 data class UserPreferences(
     val selectedCameraId: String = CatalogRepository.DEFAULT_CAMERA_ID,
     val selectedLensId: String = CatalogRepository.DEFAULT_LENS_ID,
@@ -37,6 +43,7 @@ data class UserPreferences(
     val cocCriterion: CocCriterion = CocCriterion.STANDARD,
     val compositionGuide: CompositionGuide = CompositionGuide.RULE_OF_THIRDS,
     val aspectMask: AspectMask = AspectMask.SENSOR_NATIVE,
+    val frameOrientation: SimulatedFrameOrientation = SimulatedFrameOrientation.LANDSCAPE,
     val showSafeZones: Boolean = false,
     val spotMetering: Boolean = false,
     val pinnedPhysicalLensKey: String? = null,
@@ -60,6 +67,11 @@ class UserPreferencesRepository(context: Context) {
             aspectMask = runCatching {
                 AspectMask.valueOf(p[KEY_ASPECT] ?: AspectMask.SENSOR_NATIVE.name)
             }.getOrDefault(AspectMask.SENSOR_NATIVE),
+            frameOrientation = runCatching {
+                SimulatedFrameOrientation.valueOf(
+                    p[KEY_FRAME_ORIENTATION] ?: SimulatedFrameOrientation.LANDSCAPE.name
+                )
+            }.getOrDefault(SimulatedFrameOrientation.LANDSCAPE),
             showSafeZones = p[KEY_SAFE_ZONES] ?: false,
             spotMetering = p[KEY_SPOT_METERING] ?: false,
             pinnedPhysicalLensKey = p[KEY_PINNED_LENS]?.takeIf { it.isNotBlank() },
@@ -97,6 +109,10 @@ class UserPreferencesRepository(context: Context) {
         dataStore.edit { it[KEY_ASPECT] = mask.name }
     }
 
+    suspend fun setFrameOrientation(orientation: SimulatedFrameOrientation) {
+        dataStore.edit { it[KEY_FRAME_ORIENTATION] = orientation.name }
+    }
+
     suspend fun setShowSafeZones(enabled: Boolean) {
         dataStore.edit { it[KEY_SAFE_ZONES] = enabled }
     }
@@ -118,6 +134,7 @@ class UserPreferencesRepository(context: Context) {
         val KEY_COC = stringPreferencesKey("coc_criterion")
         val KEY_GUIDE = stringPreferencesKey("composition_guide")
         val KEY_ASPECT = stringPreferencesKey("aspect_mask")
+        val KEY_FRAME_ORIENTATION = stringPreferencesKey("frame_orientation")
         val KEY_SAFE_ZONES = booleanPreferencesKey("show_safe_zones")
         val KEY_SPOT_METERING = booleanPreferencesKey("spot_metering")
         val KEY_PINNED_LENS = stringPreferencesKey("pinned_physical_lens_key")

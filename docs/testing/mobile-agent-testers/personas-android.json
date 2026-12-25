@@ -1,0 +1,68 @@
+[
+  {
+    "id": "mateo_es_r100",
+    "locale": "es-ES",
+    "device": "pixel_6",
+    "api_level": 34,
+    "font_scale": 1.0,
+    "dark_mode": true,
+    "grant_camera": true,
+    "profile": "Fotógrafo aficionado que usa Canon EOS R100 + RF-S 18-45mm en español.",
+    "goal": "Abrir Visor, expandir Controles, cambiar de 18mm a 45mm, probar Encuadre Horizontal/Vertical, pasar por Óptica (Zeiss) y Exposímetro (Av/Tv)."
+  },
+  {
+    "id": "elena_es_200pct",
+    "locale": "es-ES",
+    "device": "pixel_6",
+    "api_level": 34,
+    "font_scale": 2.0,
+    "dark_mode": true,
+    "grant_camera": true,
+    "profile": "Usuario con baja visión que utiliza escala de texto al 200% en Android.",
+    "goal": "Comprobar que Visor, Controles, HUD de métricas, barra de navegación inferior (Visor / Óptica / Luz / Equipo) y diálogos de Equipo sean legibles y sin solapamientos ni texto vertical."
+  },
+  {
+    "id": "marcus_en_noperm",
+    "locale": "en-US",
+    "device": "pixel_6",
+    "api_level": 33,
+    "font_scale": 1.0,
+    "dark_mode": true,
+    "grant_camera": false,
+    "profile": "Privacy-conscious user who denies the CAMERA permission on first launch.",
+    "goal": "Verify Viewfinder simulated canvas and Grant camera button stay clean (no horizon line overlapping the button), Meter honestly says no camera permission, and Optics/Gear still work offline."
+  },
+  {
+    "id": "sofia_es_vintage",
+    "locale": "es-ES",
+    "device": "pixel_6",
+    "api_level": 34,
+    "font_scale": 1.0,
+    "dark_mode": true,
+    "grant_camera": false,
+    "profile": "Realizadora audiovisual que gestiona lentes vintage y adaptadores propios.",
+    "goal": "En Equipo, crear un lente personalizado (Helios 44-2), verificar la etiqueta LOCAL, reiniciar la app para confirmar persistencia en SQLite, comprobar la pestaña Hardware y luego eliminar el lente."
+  },
+  {
+    "id": "kenji_en_landscape",
+    "locale": "en-US",
+    "device": "pixel_6",
+    "api_level": 35,
+    "font_scale": 1.15,
+    "dark_mode": true,
+    "grant_camera": true,
+    "profile": "Travel cinematographer checking aspect masks and 16:9 / 2.39:1 framing.",
+    "goal": "Test Controls drawer, switch Frame orientation (Horizontal, Vertical, Auto-rotate), apply 2.39:1 and 4:5 aspect masks with safe zones, and confirm zero preview stretching."
+  },
+  {
+    "id": "amina_ar_rtl",
+    "locale": "ar-SA",
+    "device": "pixel_6",
+    "api_level": 34,
+    "font_scale": 1.0,
+    "dark_mode": true,
+    "grant_camera": false,
+    "profile": "Photographer testing RTL layout mirroring on an Arabic-locale Android device.",
+    "goal": "Navigate all 4 tabs and the Gear creation dialogs verifying mirrored layout integrity, readable English fallback strings, and no clipped buttons."
+  }
+]

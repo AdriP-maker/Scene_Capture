@@ -146,6 +146,9 @@ class LensProber(private val context: Context) {
 
         val isoRange = chars.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
         val expRange = chars.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
+        val sensorOrientation = chars.get(CameraCharacteristics.SENSOR_ORIENTATION)
+            ?: parentLogicalChars.get(CameraCharacteristics.SENSOR_ORIENTATION)
+            ?: 90
 
         val lockStrategy = when {
             isLogicalChild && tier.supportsFullPhysicalControl -> PhysicalLockStrategy.PHYSICAL_STREAM_ON_LOGICAL
@@ -174,6 +177,7 @@ class LensProber(private val context: Context) {
             supportsDepthOutput = supportsDepth,
             lockStrategy = lockStrategy,
             isDirectlyOpenable = isDirectlyOpenable,
+            sensorOrientationDeg = sensorOrientation,
         )
     }
 }
