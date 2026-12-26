@@ -31,6 +31,7 @@ data class ParsedUserBundle(
     val customCameras: List<CameraSpec>,
     val customLenses: List<LensSpec>,
     val customAdapters: List<AdapterSpec>,
+    val customCalibrations: List<PhoneCalibrationSpec> = emptyList(),
     val kits: List<KitSpec>,
 )
 
@@ -58,6 +59,7 @@ object UserBundleCodec {
         val cameras = mutableListOf<CameraSpec>()
         val lenses = mutableListOf<LensSpec>()
         val adapters = mutableListOf<AdapterSpec>()
+        val calibrations = mutableListOf<PhoneCalibrationSpec>()
         val kits = mutableListOf<KitSpec>()
 
         for (element in entities) {
@@ -80,6 +82,7 @@ object UserBundleCodec {
                     "camera" -> cameras += json.decodeFromJsonElement<CameraSpec>(stripped)
                     "lens" -> lenses += json.decodeFromJsonElement<LensSpec>(stripped)
                     "adapter" -> adapters += json.decodeFromJsonElement<AdapterSpec>(stripped)
+                    "phone-calibration" -> calibrations += json.decodeFromJsonElement<PhoneCalibrationSpec>(stripped)
                     "kit" -> kits += json.decodeFromJsonElement<KitSpec>(obj)
                     else -> error("kind no soportado en user-bundle: $entityKind")
                 }
@@ -95,6 +98,7 @@ object UserBundleCodec {
             customCameras = cameras,
             customLenses = lenses,
             customAdapters = adapters,
+            customCalibrations = calibrations,
             kits = kits,
         )
     }
@@ -107,6 +111,7 @@ object UserBundleCodec {
         customCameras: List<CameraSpec> = emptyList(),
         customLenses: List<LensSpec> = emptyList(),
         customAdapters: List<AdapterSpec> = emptyList(),
+        customCalibrations: List<PhoneCalibrationSpec> = emptyList(),
         kits: List<KitSpec> = emptyList(),
     ): String {
         val entities = buildJsonArray {
@@ -124,6 +129,7 @@ object UserBundleCodec {
             customCameras.forEach { cam -> add(withOriginUser(json.encodeToJsonElement(cam).jsonObject)) }
             customLenses.forEach { lens -> add(withOriginUser(json.encodeToJsonElement(lens).jsonObject)) }
             customAdapters.forEach { ad -> add(withOriginUser(json.encodeToJsonElement(ad).jsonObject)) }
+            customCalibrations.forEach { cal -> add(withOriginUser(json.encodeToJsonElement(cal).jsonObject)) }
             kits.forEach { kit -> add(withOriginUser(json.encodeToJsonElement(kit).jsonObject)) }
         }
 

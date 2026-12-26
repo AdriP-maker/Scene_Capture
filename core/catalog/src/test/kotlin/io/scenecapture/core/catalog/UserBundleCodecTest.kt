@@ -21,6 +21,8 @@ class UserBundleCodecTest {
         assertEquals("canon.eos-r100", parsed.overrides.first().basedOn)
         assertEquals(1, parsed.customLenses.size)
         assertEquals("user.helios-44-2", parsed.customLenses.first().id)
+        assertEquals(1, parsed.customCalibrations.size)
+        assertEquals("user.cal-s23-main", parsed.customCalibrations.first().id)
         assertEquals(1, parsed.kits.size)
         assertEquals("user.kit-calle", parsed.kits.first().id)
 
@@ -32,11 +34,13 @@ class UserBundleCodecTest {
             customCameras = parsed.customCameras,
             customLenses = parsed.customLenses,
             customAdapters = parsed.customAdapters,
+            customCalibrations = parsed.customCalibrations,
             kits = parsed.kits,
         )
         val reparsed = UserBundleCodec.decodeBundle(encoded)
         assertEquals(parsed.overrides.map { it.id }, reparsed.overrides.map { it.id })
         assertEquals(parsed.customLenses.map { it.id }, reparsed.customLenses.map { it.id })
+        assertEquals(parsed.customCalibrations.map { it.id }, reparsed.customCalibrations.map { it.id })
         assertEquals(parsed.kits.map { it.id }, reparsed.kits.map { it.id })
         assertTrue(encoded.contains("\"kind\": \"user-bundle\""))
     }

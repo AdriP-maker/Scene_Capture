@@ -97,6 +97,63 @@
             "additionalProperties": false
           },
           {
+            "title": "Standalone user adapter",
+            "type": "object",
+            "required": [
+              "origin",
+              "kind",
+              "id",
+              "brand",
+              "model",
+              "lensMount",
+              "bodyMount",
+              "type",
+              "opticalFactor",
+              "electronic",
+              "meta"
+            ],
+            "properties": {
+              "origin": { "const": "user" },
+              "kind": { "const": "adapter" },
+              "id": { "$ref": "common.schema.json#/$defs/userId" },
+              "brand": { "$ref": "adapter.schema.json#/properties/brand" },
+              "model": { "$ref": "adapter.schema.json#/properties/model" },
+              "lensMount": { "$ref": "adapter.schema.json#/properties/lensMount" },
+              "bodyMount": { "$ref": "adapter.schema.json#/properties/bodyMount" },
+              "type": { "$ref": "adapter.schema.json#/properties/type" },
+              "opticalFactor": { "$ref": "adapter.schema.json#/properties/opticalFactor" },
+              "lightLossEv": { "$ref": "adapter.schema.json#/properties/lightLossEv" },
+              "electronic": { "$ref": "adapter.schema.json#/properties/electronic" },
+              "meta": { "$ref": "common.schema.json#/$defs/meta" }
+            },
+            "additionalProperties": false
+          },
+          {
+            "title": "Standalone user phone calibration",
+            "type": "object",
+            "required": [
+              "origin",
+              "kind",
+              "id",
+              "device",
+              "lensSignature",
+              "meter",
+              "meta"
+            ],
+            "properties": {
+              "origin": { "const": "user" },
+              "kind": { "const": "phone-calibration" },
+              "id": { "$ref": "common.schema.json#/$defs/userId" },
+              "device": { "$ref": "phone-calibration.schema.json#/properties/device" },
+              "lensSignature": { "$ref": "phone-calibration.schema.json#/properties/lensSignature" },
+              "meter": { "$ref": "phone-calibration.schema.json#/properties/meter" },
+              "fov": { "$ref": "phone-calibration.schema.json#/properties/fov" },
+              "focusDistance": { "$ref": "phone-calibration.schema.json#/properties/focusDistance" },
+              "meta": { "$ref": "common.schema.json#/$defs/meta" }
+            },
+            "additionalProperties": false
+          },
+          {
             "title": "User kit",
             "type": "object",
             "required": ["origin", "kind", "id", "name", "camera", "lenses", "adapters"],

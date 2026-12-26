@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -47,6 +48,12 @@ data class UserPreferences(
     val showSafeZones: Boolean = false,
     val spotMetering: Boolean = false,
     val pinnedPhysicalLensKey: String? = null,
+    val meterCalibratedMode: Boolean = false,
+    val evCompensation: Double = 0.0,
+    val selectedCalibrationId: String? = null,
+    val observerLatDeg: Double = 8.9824,
+    val observerLonDeg: Double = -79.5199,
+    val observerLocationLabel: String = "Ciudad de Panamá",
 )
 
 /** Preferencias persistentes de campo gestionadas con Jetpack DataStore. */
@@ -77,6 +84,12 @@ class UserPreferencesRepository(
             showSafeZones = p[KEY_SAFE_ZONES] ?: false,
             spotMetering = p[KEY_SPOT_METERING] ?: false,
             pinnedPhysicalLensKey = p[KEY_PINNED_LENS]?.takeIf { it.isNotBlank() },
+            meterCalibratedMode = p[KEY_METER_CALIBRATED] ?: false,
+            evCompensation = p[KEY_EV_COMP] ?: 0.0,
+            selectedCalibrationId = p[KEY_SELECTED_CAL_ID]?.takeIf { it.isNotBlank() },
+            observerLatDeg = p[KEY_OBSERVER_LAT] ?: 8.9824,
+            observerLonDeg = p[KEY_OBSERVER_LON] ?: -79.5199,
+            observerLocationLabel = p[KEY_OBSERVER_LABEL] ?: "Ciudad de Panamá",
         )
     }
 
@@ -129,6 +142,28 @@ class UserPreferencesRepository(
         }
     }
 
+    suspend fun setMeterCalibratedMode(enabled: Boolean) {
+        dataStore.edit { it[KEY_METER_CALIBRATED] = enabled }
+    }
+
+    suspend fun setEvCompensation(ev: Double) {
+        dataStore.edit { it[KEY_EV_COMP] = ev }
+    }
+
+    suspend fun setSelectedCalibrationId(id: String?) {
+        dataStore.edit {
+            if (id != null) it[KEY_SELECTED_CAL_ID] = id else it.remove(KEY_SELECTED_CAL_ID)
+        }
+    }
+
+    suspend fun setObserverLocation(latDeg: Double, lonDeg: Double, label: String) {
+        dataStore.edit {
+            it[KEY_OBSERVER_LAT] = latDeg
+            it[KEY_OBSERVER_LON] = lonDeg
+            it[KEY_OBSERVER_LABEL] = label
+        }
+    }
+
     private companion object {
         val KEY_CAMERA_ID = stringPreferencesKey("selected_camera_id")
         val KEY_LENS_ID = stringPreferencesKey("selected_lens_id")
@@ -140,5 +175,11 @@ class UserPreferencesRepository(
         val KEY_SAFE_ZONES = booleanPreferencesKey("show_safe_zones")
         val KEY_SPOT_METERING = booleanPreferencesKey("spot_metering")
         val KEY_PINNED_LENS = stringPreferencesKey("pinned_physical_lens_key")
+        val KEY_METER_CALIBRATED = booleanPreferencesKey("meter_calibrated_mode")
+        val KEY_EV_COMP = doublePreferencesKey("ev_compensation")
+        val KEY_SELECTED_CAL_ID = stringPreferencesKey("selected_calibration_id")
+        val KEY_OBSERVER_LAT = doublePreferencesKey("observer_lat_deg")
+        val KEY_OBSERVER_LON = doublePreferencesKey("observer_lon_deg")
+        val KEY_OBSERVER_LABEL = stringPreferencesKey("observer_location_label")
     }
 }

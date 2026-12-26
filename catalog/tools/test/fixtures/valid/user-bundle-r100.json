@@ -43,6 +43,35 @@
     },
     {
       "origin": "user",
+      "kind": "phone-calibration",
+      "id": "user.cal-s23-main",
+      "device": {
+        "manufacturer": "samsung",
+        "model": "SM-S916U"
+      },
+      "lensSignature": {
+        "focalMm": 5.4,
+        "sensorWidthMm": 8.16,
+        "sensorHeightMm": 6.12,
+        "tolerance": 0.05
+      },
+      "meter": {
+        "slope": 1.0,
+        "interceptEv": -0.2,
+        "samples": 3,
+        "rSquared": 0.999,
+        "reference": "Carta gris 18 %",
+        "conditions": "5600 K interior"
+      },
+      "meta": {
+        "verification": "community",
+        "sources": [
+          { "url": "local:user", "retrieved": "2026-12-26" }
+        ]
+      }
+    },
+    {
+      "origin": "user",
       "kind": "kit",
       "id": "user.kit-calle",
       "name": "Kit Diario EOS R100",

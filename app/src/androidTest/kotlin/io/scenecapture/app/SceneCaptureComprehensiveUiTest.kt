@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -224,5 +225,55 @@ class SceneCaptureComprehensiveUiTest {
             }
             composeRule.waitForIdle()
         }
+    }
+
+    @Test
+    fun olsCalibrationWizardCreatesAppliesAndDeletesProfile() {
+        composeRule.onNodeWithText(meterTabLabel()).performClick()
+        composeRule.waitUntil(timeoutMillis = 8_000) {
+            composeRule.onAllNodesWithTag("meter_open_ols_wizard")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("meter_open_ols_wizard").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(str(R.string.ols_dialog_title))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(str(R.string.action_save)).performClick()
+
+        val deleteLabel = str(R.string.action_delete)
+        composeRule.waitUntil(timeoutMillis = 8_000) {
+            composeRule.onAllNodesWithText("user.cal-", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodesWithText("user.cal-", substring = true).onFirst().performScrollTo().assertIsDisplayed()
+
+        composeRule.onAllNodesWithText(deleteLabel).onFirst().performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 8_000) {
+            composeRule.onAllNodesWithText(deleteLabel).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test
+    fun solarGoldenHourCalculatorSwitchesPresetsAndOffsetsOffline() {
+        composeRule.onNodeWithText(meterTabLabel()).performClick()
+        composeRule.onNodeWithText(str(R.string.meter_subtab_sun)).performScrollTo().performClick()
+
+        composeRule.waitUntil(timeoutMillis = 8_000) {
+            composeRule.onAllNodesWithText(str(R.string.sun_current_title))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(str(R.string.sun_schedule_title), substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        composeRule.onNodeWithText("Madrid").performScrollTo().performClick()
+        composeRule.onNodeWithText("+7d").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Madrid ·", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(str(R.string.sun_noon)).performScrollTo().assertIsDisplayed()
     }
 }

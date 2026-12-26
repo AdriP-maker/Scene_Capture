@@ -8,12 +8,16 @@ import io.scenecapture.core.catalog.AperturePoint
 import io.scenecapture.core.catalog.CameraSpec
 import io.scenecapture.core.catalog.CatalogBundle
 import io.scenecapture.core.catalog.CatalogRepository
+import io.scenecapture.core.catalog.DeviceInfoSpec
 import io.scenecapture.core.catalog.EntityMeta
 import io.scenecapture.core.catalog.FocalRangeSpec
 import io.scenecapture.core.catalog.KitSpec
+import io.scenecapture.core.catalog.LensSignatureSpec
 import io.scenecapture.core.catalog.LensSpec
 import io.scenecapture.core.catalog.MaxAperture
+import io.scenecapture.core.catalog.MeterCalibrationSpec
 import io.scenecapture.core.catalog.MountSpec
+import io.scenecapture.core.catalog.PhoneCalibrationSpec
 import io.scenecapture.core.catalog.SensorSpec
 import io.scenecapture.core.catalog.SourceRef
 import io.scenecapture.core.optics.CocCriterion
@@ -191,17 +195,39 @@ class UserCatalogAndPrefsAndroidTest {
                     adapters = listOf("user.m42-rf"),
                 )
             )
+            store.savePhoneCalibration(
+                PhoneCalibrationSpec(
+                    id = "user.cal-s23-main",
+                    device = DeviceInfoSpec(manufacturer = "samsung", model = "SM-S916U"),
+                    lensSignature = LensSignatureSpec(
+                        focalMm = 5.4,
+                        sensorWidthMm = 8.16,
+                        sensorHeightMm = 6.12,
+                        tolerance = 0.05,
+                    ),
+                    meter = MeterCalibrationSpec(
+                        slope = 1.0,
+                        interceptEv = -0.2,
+                        samples = 3,
+                        rSquared = 0.999,
+                        reference = "Carta gris 18 %",
+                    ),
+                    meta = testMeta(),
+                )
+            )
 
-            val exported = store.exportScBundleJson("io.scenecapture.app.foss", "0.1.1")
+            val exported = store.exportScBundleJson("io.scenecapture.app.foss", "0.2.0")
 
             // Borra todas las entidades del usuario y verifica su eliminación
             store.deleteEntity("user.r100-field")
             store.deleteEntity("user.helios-44-2")
             store.deleteEntity("user.m42-rf")
+            store.deleteEntity("user.cal-s23-main")
             store.deleteKit("user.kit-vintage")
             assertNull(store.repository.value.findCamera("user.r100-field"))
             assertNull(store.repository.value.findLens("user.helios-44-2"))
             assertNull(store.repository.value.findAdapter("user.m42-rf"))
+            assertNull(store.repository.value.findCalibration("user.cal-s23-main"))
             assertTrue(store.repository.value.kits.none { it.id == "user.kit-vintage" })
 
             // Reimporta el bundle y comprueba restauración completa
@@ -209,11 +235,13 @@ class UserCatalogAndPrefsAndroidTest {
             assertEquals(1, summary.overridesImported)
             assertEquals(1, summary.lensesImported)
             assertEquals(1, summary.adaptersImported)
+            assertEquals(1, summary.calibrationsImported)
             assertTrue(summary.kitsImported >= 1)
 
             assertNotNull(store.repository.value.findCamera("user.r100-field"))
             assertNotNull(store.repository.value.findLens("user.helios-44-2"))
             assertNotNull(store.repository.value.findAdapter("user.m42-rf"))
+            assertNotNull(store.repository.value.findCalibration("user.cal-s23-main"))
             assertTrue(store.repository.value.kits.any { it.id == "user.kit-vintage" })
         } finally {
             store.close()
@@ -244,6 +272,10 @@ class UserCatalogAndPrefsAndroidTest {
             repo.setShowSafeZones(true)
             repo.setSpotMetering(true)
             repo.setPinnedPhysicalLensKey("2")
+            repo.setMeterCalibratedMode(true)
+            repo.setEvCompensation(-0.7)
+            repo.setSelectedCalibrationId("user.cal-s23-main")
+            repo.setObserverLocation(40.4168, -3.7038, "Madrid")
 
             val loaded = repo.preferences.first()
             assertEquals("user.r100-field", loaded.selectedCameraId)
@@ -256,6 +288,12 @@ class UserCatalogAndPrefsAndroidTest {
             assertTrue(loaded.showSafeZones)
             assertTrue(loaded.spotMetering)
             assertEquals("2", loaded.pinnedPhysicalLensKey)
+            assertTrue(loaded.meterCalibratedMode)
+            assertEquals(-0.7, loaded.evCompensation, 0.001)
+            assertEquals("user.cal-s23-main", loaded.selectedCalibrationId)
+            assertEquals(40.4168, loaded.observerLatDeg, 0.0001)
+            assertEquals(-3.7038, loaded.observerLonDeg, 0.0001)
+            assertEquals("Madrid", loaded.observerLocationLabel)
 
             repo.setPinnedPhysicalLensKey(null)
             repo.selectLens(CatalogRepository.DEFAULT_LENS_ID, adapterId = null)

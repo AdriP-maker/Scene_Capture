@@ -65,7 +65,10 @@ import io.scenecapture.camera.hal.DeviceCameraReport
 import io.scenecapture.camera.hal.LevelReading
 import io.scenecapture.camera.hal.PhysicalLensSelector
 import io.scenecapture.camera.hal.selectionKey
+import io.scenecapture.core.astro.LightPhase
+import io.scenecapture.core.astro.SolarCalculator
 import io.scenecapture.core.catalog.CameraSpec
+import java.time.Instant
 import io.scenecapture.core.catalog.CompatibleLens
 import io.scenecapture.core.data.AspectMask
 import io.scenecapture.core.data.CompositionGuide
@@ -384,6 +387,30 @@ fun LiveFramingScreen(
                     text = "$thermalLabel · ${thermalBudget.targetFpsMax}\u00A0fps$powerSaveSuffix",
                     bg = Color(0xCC111317),
                     fg = thermalColor,
+                )
+                val minuteBucket = remember { System.currentTimeMillis() / 60_000L }
+                val solarPos = remember(prefs.observerLatDeg, prefs.observerLonDeg, minuteBucket) {
+                    SolarCalculator.solarPosition(Instant.now(), prefs.observerLatDeg, prefs.observerLonDeg)
+                }
+                val solarPhaseLabel = stringResource(
+                    when (solarPos.phase) {
+                        LightPhase.DAYLIGHT -> R.string.sun_phase_day
+                        LightPhase.GOLDEN_HOUR -> R.string.sun_phase_golden
+                        LightPhase.BLUE_HOUR -> R.string.sun_phase_blue
+                        LightPhase.NAUTICAL_TWILIGHT, LightPhase.ASTRONOMICAL_TWILIGHT -> R.string.sun_phase_twilight
+                        LightPhase.NIGHT -> R.string.sun_phase_night
+                    }
+                )
+                val solarFg = when (solarPos.phase) {
+                    LightPhase.GOLDEN_HOUR -> Color(0xFFF5A623)
+                    LightPhase.BLUE_HOUR -> Color(0xFF56B4E9)
+                    LightPhase.DAYLIGHT -> Color(0xFFECEFF4)
+                    else -> Color(0xFF9AA5B4)
+                }
+                StatusPill(
+                    text = "☀ ${fmt(solarPos.elevationDeg, 0)}° · ${fmt(solarPos.azimuthDeg, 0)}°\u00A0${solarPos.compass8} · $solarPhaseLabel",
+                    bg = Color(0xCC111317),
+                    fg = solarFg,
                 )
             }
 

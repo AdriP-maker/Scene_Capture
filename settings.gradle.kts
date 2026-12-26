@@ -27,6 +27,7 @@ include(
     ":camera:hal",
     ":core:optics",
     ":core:exposure",
+    ":core:astro",
     ":core:catalog",
     ":core:thermal",
     ":core:data",

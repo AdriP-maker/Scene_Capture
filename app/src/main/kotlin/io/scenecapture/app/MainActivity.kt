@@ -298,6 +298,8 @@ private fun SceneCaptureApp(container: AppContainer) {
             )
 
             2 -> ExposureMeterScreen(
+                repository = repository,
+                catalogStore = container.catalogStore,
                 camera = selectedCamera,
                 entry = selectedEntry,
                 focalMm = focalMm,
@@ -306,6 +308,15 @@ private fun SceneCaptureApp(container: AppContainer) {
                 onSpotMeteringToggle = { e -> scope.launch { container.preferencesRepository.setSpotMetering(e) } },
                 useLiveEv = meterUseLiveEv,
                 onUseLiveEvChange = { meterUseLiveEv = it },
+                prefs = prefs,
+                onMeterCalibratedModeChange = { e -> scope.launch { container.preferencesRepository.setMeterCalibratedMode(e) } },
+                onEvCompensationChange = { ev -> scope.launch { container.preferencesRepository.setEvCompensation(ev) } },
+                onSelectedCalibrationChange = { id -> scope.launch { container.preferencesRepository.setSelectedCalibrationId(id) } },
+                onObserverLocationChange = { lat, lon, label ->
+                    scope.launch { container.preferencesRepository.setObserverLocation(lat, lon, label) }
+                },
+                cameraReport = cameraReport,
+                meterLens = meterLens,
                 hasCameraPermission = hasCameraPermission,
                 onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
                 thermalBudget = thermalBudget,

@@ -68,7 +68,40 @@
     <string name="meter_mode_av">Prioridad Apertura (Av)</string>
     <string name="meter_mode_tv">Prioridad Velocidad (Tv)</string>
     <string name="meter_out_of_range">Escena fuera del rango nativo del cuerpo (%1$+.1f EV)</string>
-    <string name="meter_reflected_note" formatted="false">Medición de luz reflejada. Para máxima precisión usa una carta gris 18 %; la calibración por teléfono llegará en v1.0.</string>
+    <string name="meter_reflected_note" formatted="false">Medición de luz reflejada. Para máxima precisión usa una carta gris 18 % y calibra tu sensor en modo Pro.</string>
+    <string name="meter_subtab_ev">Exposímetro</string>
+    <string name="meter_subtab_sun">Sol y Hora Dorada</string>
+    <string name="meter_direct_mode">Directo</string>
+    <string name="meter_calibrated_mode">Calibrado (Pro)</string>
+    <string name="meter_calibrate_ols_btn">Calibrar sensor (OLS)</string>
+    <string name="meter_cal_active">Perfil activo: %1$s (m=%2$.2f, b=%3$+.2f EV, R²=%4$.3f)</string>
+    <string name="meter_cal_none">Sin perfil para este lente — usando pendiente 1.00</string>
+    <string name="meter_ev_comp">Compensación EV: %1$+.1f EV</string>
+    <string name="meter_raw_ev">EV100 bruto: %1$.2f</string>
+    <string name="ols_dialog_title">Asistente de calibración OLS</string>
+    <string name="ols_capture_live">Capturar EV</string>
+    <string name="ols_add_sample">+ Muestra</string>
+    <string name="ols_ref_label" formatted="false">Referencia (ej. Sekonic / Carta gris 18 %)</string>
+    <string name="ols_fit_summary">Ajuste: m=%1$.3f · b=%2$+.2f EV · R²=%3$.3f (%4$d muestras)</string>
+    <string name="ols_fit_invalid">Necesitas ≥ 2 muestras con pendiente en [0.5, 2.0]</string>
+    <string name="sun_phase_day">Día</string>
+    <string name="sun_phase_golden">Hora dorada</string>
+    <string name="sun_phase_blue">Hora azul</string>
+    <string name="sun_phase_twilight">Crepúsculo</string>
+    <string name="sun_phase_night">Noche</string>
+    <string name="sun_current_title">Posición solar actual (offline)</string>
+    <string name="sun_elevation">Elevación</string>
+    <string name="sun_azimuth">Acimut</string>
+    <string name="sun_shadow_ratio">Relación de sombra</string>
+    <string name="sun_schedule_title">Efemérides de luz del día</string>
+    <string name="sun_blue_morning">Hora azul AM</string>
+    <string name="sun_sunrise">Amanecer</string>
+    <string name="sun_golden_morning_end">Fin hora dorada AM</string>
+    <string name="sun_noon">Mediodía solar</string>
+    <string name="sun_golden_evening_start">Inicio hora dorada PM</string>
+    <string name="sun_sunset">Atardecer</string>
+    <string name="sun_blue_evening_end">Fin hora azul PM</string>
+    <string name="sun_day_today">Hoy</string>
 
     <string name="gear_tab_kits">Kits</string>
     <string name="gear_tab_cameras">Cámaras</string>

@@ -68,7 +68,40 @@
     <string name="meter_mode_av">Aperture Priority (Av)</string>
     <string name="meter_mode_tv">Shutter Priority (Tv)</string>
     <string name="meter_out_of_range">Scene exceeds native body range (%1$+.1f EV)</string>
-    <string name="meter_reflected_note" formatted="false">Reflected light metering. Use an 18% gray card for best accuracy; per-phone calibration arrives in v1.0.</string>
+    <string name="meter_reflected_note" formatted="false">Reflected light metering. For best accuracy use an 18% gray card and calibrate your sensor in Pro mode.</string>
+    <string name="meter_subtab_ev">Light meter</string>
+    <string name="meter_subtab_sun">Sun &amp; Golden Hour</string>
+    <string name="meter_direct_mode">Direct</string>
+    <string name="meter_calibrated_mode">Calibrated (Pro)</string>
+    <string name="meter_calibrate_ols_btn">Calibrate sensor (OLS)</string>
+    <string name="meter_cal_active">Active profile: %1$s (m=%2$.2f, b=%3$+.2f EV, R²=%4$.3f)</string>
+    <string name="meter_cal_none">No profile for this lens — using 1.00 slope</string>
+    <string name="meter_ev_comp">EV compensation: %1$+.1f EV</string>
+    <string name="meter_raw_ev">Raw EV100: %1$.2f</string>
+    <string name="ols_dialog_title">OLS calibration wizard</string>
+    <string name="ols_capture_live">Capture EV</string>
+    <string name="ols_add_sample">+ Sample</string>
+    <string name="ols_ref_label" formatted="false">Reference (e.g. Sekonic / 18% gray card)</string>
+    <string name="ols_fit_summary">Fit: m=%1$.3f · b=%2$+.2f EV · R²=%3$.3f (%4$d samples)</string>
+    <string name="ols_fit_invalid">Need ≥ 2 samples with slope in [0.5, 2.0]</string>
+    <string name="sun_phase_day">Daylight</string>
+    <string name="sun_phase_golden">Golden hour</string>
+    <string name="sun_phase_blue">Blue hour</string>
+    <string name="sun_phase_twilight">Twilight</string>
+    <string name="sun_phase_night">Night</string>
+    <string name="sun_current_title">Current solar position (offline)</string>
+    <string name="sun_elevation">Elevation</string>
+    <string name="sun_azimuth">Azimuth</string>
+    <string name="sun_shadow_ratio">Shadow ratio</string>
+    <string name="sun_schedule_title">Daily lighting schedule</string>
+    <string name="sun_blue_morning">Morning blue hour</string>
+    <string name="sun_sunrise">Sunrise</string>
+    <string name="sun_golden_morning_end">Morning golden hour end</string>
+    <string name="sun_noon">Solar noon</string>
+    <string name="sun_golden_evening_start">Evening golden hour start</string>
+    <string name="sun_sunset">Sunset</string>
+    <string name="sun_blue_evening_end">Evening blue hour end</string>
+    <string name="sun_day_today">Today</string>
 
     <string name="gear_tab_kits">Kits</string>
     <string name="gear_tab_cameras">Cameras</string>

@@ -10,6 +10,7 @@ import io.scenecapture.core.catalog.CatalogRepository
 import io.scenecapture.core.catalog.JsonMergePatch
 import io.scenecapture.core.catalog.KitSpec
 import io.scenecapture.core.catalog.LensSpec
+import io.scenecapture.core.catalog.PhoneCalibrationSpec
 import io.scenecapture.core.catalog.UserBundleCodec
 import io.scenecapture.core.catalog.UserEntityOverride
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,8 +30,11 @@ data class ImportSummary(
     val lensesImported: Int,
     val adaptersImported: Int,
     val kitsImported: Int,
+    val calibrationsImported: Int = 0,
 ) {
-    val total: Int get() = overridesImported + camerasImported + lensesImported + adaptersImported + kitsImported
+    val total: Int
+        get() = overridesImported + camerasImported + lensesImported +
+            adaptersImported + kitsImported + calibrationsImported
 }
 
 /**
@@ -89,6 +93,7 @@ class UserCatalogStore(
         val customCameras = mutableListOf<CameraSpec>()
         val customLenses = mutableListOf<LensSpec>()
         val customAdapters = mutableListOf<AdapterSpec>()
+        val customCalibrations = mutableListOf<PhoneCalibrationSpec>()
 
         db.rawQuery(
             "SELECT id, kind, based_on, payload_json FROM ${SceneCaptureSqliteHelper.TABLE_USER_ENTITIES} ORDER BY id",
@@ -124,6 +129,7 @@ class UserCatalogStore(
                             "camera" -> customCameras += json.decodeFromString<CameraSpec>(payload)
                             "lens" -> customLenses += json.decodeFromString<LensSpec>(payload)
                             "adapter" -> customAdapters += json.decodeFromString<AdapterSpec>(payload)
+                            "phone-calibration" -> customCalibrations += json.decodeFromString<PhoneCalibrationSpec>(payload)
                         }
                     }
                 } catch (_: Exception) {
@@ -151,6 +157,7 @@ class UserCatalogStore(
             userCameras = customCameras,
             userLenses = customLenses,
             userAdapters = customAdapters,
+            userCalibrations = customCalibrations,
             kits = kits,
         )
     }
@@ -211,6 +218,20 @@ class UserCatalogStore(
         reload()
     }
 
+    fun savePhoneCalibration(calibration: PhoneCalibrationSpec) {
+        val safe = ensureUserPrefix(calibration.id)
+        val normalized = calibration.copy(id = safe)
+        writeEntity(
+            id = normalized.id,
+            kind = "phone-calibration",
+            brand = normalized.device.manufacturer,
+            model = normalized.device.model,
+            basedOn = null,
+            payloadJson = json.encodeToString(normalized),
+        )
+        reload()
+    }
+
     fun saveKit(kit: KitSpec) {
         val safe = ensureUserPrefix(kit.id)
         writeKit(kit.copy(id = safe))
@@ -243,6 +264,7 @@ class UserCatalogStore(
         val cameras = mutableListOf<CameraSpec>()
         val lenses = mutableListOf<LensSpec>()
         val adapters = mutableListOf<AdapterSpec>()
+        val calibrations = mutableListOf<PhoneCalibrationSpec>()
 
         db.rawQuery(
             "SELECT id, kind, based_on, payload_json FROM ${SceneCaptureSqliteHelper.TABLE_USER_ENTITIES} ORDER BY id",
@@ -265,6 +287,7 @@ class UserCatalogStore(
                         "camera" -> cameras += json.decodeFromString<CameraSpec>(payload)
                         "lens" -> lenses += json.decodeFromString<LensSpec>(payload)
                         "adapter" -> adapters += json.decodeFromString<AdapterSpec>(payload)
+                        "phone-calibration" -> calibrations += json.decodeFromString<PhoneCalibrationSpec>(payload)
                     }
                 }
             }
@@ -279,6 +302,7 @@ class UserCatalogStore(
             customCameras = cameras,
             customLenses = lenses,
             customAdapters = adapters,
+            customCalibrations = calibrations,
             kits = kits,
         )
     }
@@ -309,6 +333,17 @@ class UserCatalogStore(
             parsed.customAdapters.forEach { ad ->
                 writeEntityOnDb(db, ad.id, "adapter", ad.brand, ad.model, null, json.encodeToString(ad))
             }
+            parsed.customCalibrations.forEach { cal ->
+                writeEntityOnDb(
+                    db,
+                    cal.id,
+                    "phone-calibration",
+                    cal.device.manufacturer,
+                    cal.device.model,
+                    null,
+                    json.encodeToString(cal),
+                )
+            }
             parsed.kits.forEach { kit ->
                 writeKitOnDb(db, kit)
             }
@@ -323,6 +358,7 @@ class UserCatalogStore(
             lensesImported = parsed.customLenses.size,
             adaptersImported = parsed.customAdapters.size,
             kitsImported = parsed.kits.size,
+            calibrationsImported = parsed.customCalibrations.size,
         )
     }
 
