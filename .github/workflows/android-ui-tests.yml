@@ -62,13 +62,15 @@ jobs:
             ./gradlew :app:installFossDebug :app:installFossDebugAndroidTest --no-daemon
 
             # Pass 2: Persona elena_es_200pct + mateo_es_r100 (es-ES, 200% font, CAMERA granted)
+            adb shell pm clear io.scenecapture.app.foss
             adb shell pm grant io.scenecapture.app.foss android.permission.CAMERA
             adb shell cmd locale set-app-locales io.scenecapture.app.foss --locales es-ES
             adb shell settings put system font_scale 2.0
             adb shell am instrument -w -r io.scenecapture.app.foss.test/androidx.test.runner.AndroidJUnitRunner | tee persona-es-200pct.log
             grep -E "OK \([0-9]+ tests?\)" persona-es-200pct.log
 
-            # Pass 3: Persona amina_ar_rtl (ar-SA RTL layout mirroring, 100% font)
+            # Pass 3: Persona amina_ar_rtl (ar-SA RTL layout mirroring, 100% font, CAMERA denied)
+            adb shell pm clear io.scenecapture.app.foss
             adb shell settings put system font_scale 1.0
             adb shell cmd locale set-app-locales io.scenecapture.app.foss --locales ar-SA
             adb shell am instrument -w -r io.scenecapture.app.foss.test/androidx.test.runner.AndroidJUnitRunner | tee persona-ar-rtl.log

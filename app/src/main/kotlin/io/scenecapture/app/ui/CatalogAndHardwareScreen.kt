@@ -480,7 +480,9 @@ private fun NewKitDialog(
 ) {
     var name by remember { mutableStateOf("Kit Producción") }
     val defaultCam = repository.findCamera(CatalogRepository.DEFAULT_CAMERA_ID) ?: repository.cameras.first()
-    val defaultLens = repository.compatibleLensesFor(defaultCam).first().lens
+    val defaultLens = repository.compatibleLensesFor(defaultCam)
+        .firstOrNull { it.lens.id == CatalogRepository.DEFAULT_LENS_ID }?.lens
+        ?: repository.compatibleLensesFor(defaultCam).first().lens
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.gear_new_kit)) },
