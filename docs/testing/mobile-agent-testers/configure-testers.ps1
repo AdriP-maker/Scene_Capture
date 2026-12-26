@@ -8,7 +8,7 @@ param(
   [string]$RepoName = "scene-capture-agent-testers",
   [string]$TargetDir = "",
   [string]$Ref = "v0.2.0",
-  [string]$Model = "gemini"
+  [string]$Model = "gemini:gemini-helium"
 )
 
 $ErrorActionPreference = "Stop"

@@ -6,13 +6,13 @@ Este repositorio (`AdriP-maker/Scene_Capture`) es **público (GPL-3.0)**, así q
 
 ## Configuración automática en 1 comando (PowerShell)
 
-Por defecto usa **Gemini CLI + Google AI Studio (`GEMINI_API_KEY`)** sin requerir cuenta ni clave de Claude (`-Model gemini`). Desde la carpeta de `Scene_Capture`, ejecuta:
+Por defecto usa **Gemini CLI + Google AI Studio (`GEMINI_API_KEY`)** sin requerir cuenta ni clave de Claude (`-Model gemini:gemini-helium`). Desde la carpeta de `Scene_Capture`, ejecuta:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\docs\testing\mobile-agent-testers\configure-testers.ps1 -Ref v0.2.0
 ```
 
-- Usa `-Model gemini:gemini-2.5-flash` o `-Model gemini:gemini-2.5-pro` para fijar un modelo concreto de Google AI Studio (por defecto `gemini` usa el modelo predeterminado de Gemini CLI).
+- Usa `-Model gemini:gemini-3.5-flash-lite` (ultrarrápido/bajo costo) o `-Model gemini:gemini-4-neon` (mayor capacidad) para cambiar el modelo de Google AI Studio. Evita dejar `gemini` a secas (`auto`), ya que puede enrutar a modelos saturados con `503 UNAVAILABLE`.
 - Claude sigue disponible de forma opcional pasando `-Model sonnet`.
 
 El script realiza automáticamente:
@@ -20,7 +20,7 @@ El script realiza automáticamente:
 2. Genera tu par de llaves RSA local y el secreto `ARTIFACT_PASSPHRASE` (si faltan), y con `-Model gemini*` te pide de forma oculta tu API key de Google AI Studio (`GEMINI_API_KEY`) sin pasar por `setup.ps1` (que solo ofrece Claude). Si eliges `-Model sonnet`, delega en `.\setup.ps1`.
 3. Copia [`AGENT_BRIEF.md`](AGENT_BRIEF.md) (respetando el contrato de herramientas y reportes `report.md` / `findings.json` del runner).
 4. Fusiona las 6 personas Android de [`personas-android.json`](personas-android.json) en `personas.json` (esquema exacto upstream: `platform`, `geo`, `device`, `locale`).
-5. Actualiza los defaults de `.github/workflows/agent-testers.yml` (`model=gemini`, `ios_personas=none`, `io.scenecapture.app.foss`, `./gradlew :app:assembleFossDebug`), hace commit (incluyendo `results_public.pem`) y push.
+5. Actualiza los defaults de `.github/workflows/agent-testers.yml` (`model=gemini:gemini-helium`, `ios_personas=none`, `io.scenecapture.app.foss`, `./gradlew :app:assembleFossDebug`), hace commit (incluyendo `results_public.pem`) y push.
 
 ## Lanzar la ejecución y recoger resultados
 
@@ -28,12 +28,14 @@ Primero prueba **1 persona** (`mateo_es_r100`) para validar cuota y límites de 
 
 ```powershell
 cd ..\scene-capture-agent-testers
-gh workflow run agent-testers.yml -f ref=v0.2.0 -f model=gemini -f android_personas=mateo_es_r100
+gh workflow run agent-testers.yml -f ref=v0.2.0 -f model=gemini:gemini-helium -f android_personas=mateo_es_r100
 # Cuando valides que la cuota funciona, lanza las 6 personas:
-gh workflow run agent-testers.yml -f ref=v0.2.0 -f model=gemini
-# Cuando termine:
-bash scripts/collect.sh <RUN_ID>
+gh workflow run agent-testers.yml -f ref=v0.2.0 -f model=gemini:gemini-helium
+# Cuando termine (en PowerShell usa Git Bash para que encuentre `gh` y tu llave local):
+& "$env:ProgramFiles\Git\bin\bash.exe" scripts/collect.sh <RUN_ID>
 ```
+
+> En Windows, ejecutar `bash` a secas puede abrir WSL (donde `gh` no está instalado o falta tu sesión); invocar `Git\bin\bash.exe` evita ese problema.
 
 Los hallazgos consolidados y capturas quedan descifrados localmente en `runs/<RUN_ID>/SUMMARY.md`.
 
