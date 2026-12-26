@@ -3,6 +3,7 @@ package io.scenecapture.app
 import android.Manifest
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.view.View
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -14,8 +15,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -126,6 +133,11 @@ class SceneCaptureComprehensiveUiTest {
                 .performScrollTo()
                 .assertIsDisplayed()
         }
+
+        composeRule.onNodeWithTag("meter_mode_direct").performScrollTo().performClick()
+        composeRule.onNodeWithTag("meter_ev_comp_slider")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
 
         composeRule.onNodeWithText(str(R.string.meter_manual_source)).performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
@@ -275,5 +287,51 @@ class SceneCaptureComprehensiveUiTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText(str(R.string.sun_noon)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun visorFocalSliderEdgeSwipeDoesNotExitAndUpdatesAperture() {
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithTag("visor_controls_header")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("visor_controls_header").performClick()
+        composeRule.waitUntil(timeoutMillis = 8_000) {
+            composeRule.onAllNodesWithTag("visor_focal_slider")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val sliderNode = composeRule.onNodeWithTag("visor_focal_slider").performScrollTo()
+        val bounds = sliderNode.fetchSemanticsNode().boundsInRoot
+        val decorWidth = composeRule.activity.window.decorView.width
+        val minEdgePx = with(composeRule.density) { 18.dp.toPx() }
+        assertTrue("Left edge clearance ${bounds.left} < $minEdgePx", bounds.left >= minEdgePx)
+        assertTrue(
+            "Right edge clearance ${decorWidth - bounds.right} < $minEdgePx",
+            (decorWidth - bounds.right) >= minEdgePx,
+        )
+
+        val isRtl = composeRule.activity.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        sliderNode.performTouchInput {
+            if (isRtl) {
+                swipeLeft(startX = right - width * 0.08f, endX = left + width * 0.05f, durationMillis = 350)
+            } else {
+                swipeRight(startX = left + width * 0.08f, endX = right - width * 0.05f, durationMillis = 350)
+            }
+        }
+
+        assertFalse("Activity should not exit on slider edge swipe", composeRule.activity.isFinishing)
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Focal: 18", substring = true)
+                .fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithText("Canon EOS R100", substring = true).assertIsDisplayed()
+
+        // Restaura el valor base y colapsa el panel
+        composeRule.onNodeWithTag("visor_focal_slider")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(18f) }
+        composeRule.onNodeWithTag("visor_controls_header").performClick()
     }
 }

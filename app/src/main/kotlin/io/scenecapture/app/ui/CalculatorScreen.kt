@@ -204,7 +204,7 @@ fun CalculatorScreen(
                         value = focalMm.toFloat(),
                         onValueChange = { onFocalChange(it.toDouble()) },
                         valueRange = lens.focalLengthMm.min.toFloat()..lens.focalLengthMm.max.toFloat(),
-                        modifier = Modifier.testTag("optics_focal_slider"),
+                        modifier = Modifier.edgeSafeSlider().testTag("optics_focal_slider"),
                     )
                 } else {
                     Text("Focal fija: ${fmt(focalMm, 0)} mm (eq. 35 mm: ${fmt(eqFocal35, 1)} mm)")
@@ -218,7 +218,7 @@ fun CalculatorScreen(
                     value = effectiveSelectedF.toFloat(),
                     onValueChange = { onApertureChange(it.toDouble()) },
                     valueRange = minAvailableF.toFloat()..maxAvailableF.toFloat(),
-                    modifier = Modifier.testTag("optics_aperture_slider"),
+                    modifier = Modifier.edgeSafeSlider().testTag("optics_aperture_slider"),
                 )
 
                 Text("Distancia de enfoque: ${formatMeters(focusDistanceM)}")
@@ -226,7 +226,7 @@ fun CalculatorScreen(
                     value = focusDistanceM.toFloat().coerceIn(lens.minFocusDistanceM.toFloat(), 20f),
                     onValueChange = { onFocusDistanceChange(it.toDouble()) },
                     valueRange = lens.minFocusDistanceM.toFloat()..20f,
-                    modifier = Modifier.testTag("optics_focus_slider"),
+                    modifier = Modifier.edgeSafeSlider().testTag("optics_focus_slider"),
                 )
 
                 Text(stringResource(R.string.optics_bg_distance, backgroundDistanceM))
@@ -234,6 +234,7 @@ fun CalculatorScreen(
                     value = backgroundDistanceM.toFloat(),
                     onValueChange = { backgroundDistanceM = it.toDouble() },
                     valueRange = 1f..50f,
+                    modifier = Modifier.edgeSafeSlider(),
                 )
             }
         }
@@ -282,6 +283,7 @@ fun CalculatorScreen(
                     value = frameFillRatio.toFloat(),
                     onValueChange = { frameFillRatio = it.toDouble() },
                     valueRange = 0.2f..0.95f,
+                    modifier = Modifier.edgeSafeSlider(),
                 )
                 MetricRow("Distancia estimada", formatMeters(estDistanceM))
             }

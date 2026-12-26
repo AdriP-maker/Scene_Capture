@@ -324,7 +324,7 @@ fun ExposureMeterScreen(
                                 manualEv100 = it.toDouble()
                             },
                             valueRange = -2f..18f,
-                            modifier = Modifier.testTag("meter_manual_ev_slider"),
+                            modifier = Modifier.edgeSafeSlider().testTag("meter_manual_ev_slider"),
                         )
                     } else if (useLiveEv && thermalBudget.pauseCamera) {
                         Text(
@@ -339,7 +339,7 @@ fun ExposureMeterScreen(
                                 manualEv100 = it.toDouble()
                             },
                             valueRange = -2f..18f,
-                            modifier = Modifier.testTag("meter_manual_ev_slider"),
+                            modifier = Modifier.edgeSafeSlider().testTag("meter_manual_ev_slider"),
                         )
                     } else if (useLiveEv) {
                         Text(
@@ -359,7 +359,7 @@ fun ExposureMeterScreen(
                                 manualEv100 = it.toDouble()
                             },
                             valueRange = -2f..18f,
-                            modifier = Modifier.testTag("meter_manual_ev_slider"),
+                            modifier = Modifier.edgeSafeSlider().testTag("meter_manual_ev_slider"),
                         )
                     }
 
@@ -372,7 +372,7 @@ fun ExposureMeterScreen(
                         onValueChange = { onEvCompensationChange((it * 2f).roundToInt() / 2.0) },
                         valueRange = -3f..3f,
                         steps = 11,
-                        modifier = Modifier.testTag("meter_ev_comp_slider"),
+                        modifier = Modifier.edgeSafeSlider().testTag("meter_ev_comp_slider"),
                     )
 
                     Row(
@@ -412,6 +412,7 @@ fun ExposureMeterScreen(
                     onValueChange = { targetIsoIndex = it.toInt() },
                     valueRange = 0f..isoOptions.lastIndex.toFloat(),
                     steps = isoOptions.size - 2,
+                    modifier = Modifier.edgeSafeSlider(),
                 )
             }
             if (mode == MeterTabMode.SHUTTER_PRIORITY) {
@@ -423,6 +424,7 @@ fun ExposureMeterScreen(
                     onValueChange = { targetShutterIndex = it.toInt() },
                     valueRange = 0f..shutterOptions.lastIndex.toFloat(),
                     steps = shutterOptions.size - 2,
+                    modifier = Modifier.edgeSafeSlider(),
                 )
             }
 

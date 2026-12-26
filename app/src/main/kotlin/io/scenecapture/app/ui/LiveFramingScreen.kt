@@ -534,7 +534,7 @@ fun LiveFramingScreen(
                                 value = focalMm.toFloat(),
                                 onValueChange = { onFocalChange(it.toDouble()) },
                                 valueRange = entry.lens.focalLengthMm.min.toFloat()..entry.lens.focalLengthMm.max.toFloat(),
-                                modifier = Modifier.testTag("visor_focal_slider"),
+                                modifier = Modifier.edgeSafeSlider().testTag("visor_focal_slider"),
                             )
                         }
                         Text(
@@ -545,7 +545,7 @@ fun LiveFramingScreen(
                             value = aperture.toFloat().coerceIn(minF.toFloat(), maxF.toFloat()),
                             onValueChange = { onApertureChange(it.toDouble()) },
                             valueRange = minF.toFloat()..maxF.toFloat(),
-                            modifier = Modifier.testTag("visor_aperture_slider"),
+                            modifier = Modifier.edgeSafeSlider().testTag("visor_aperture_slider"),
                         )
                         Text(
                             "Enfoque: ${formatMeters(focusDistanceM)}",
@@ -555,7 +555,7 @@ fun LiveFramingScreen(
                             value = focusDistanceM.toFloat().coerceIn(entry.lens.minFocusDistanceM.toFloat(), 20f),
                             onValueChange = { onFocusDistanceChange(it.toDouble()) },
                             valueRange = entry.lens.minFocusDistanceM.toFloat()..20f,
-                            modifier = Modifier.testTag("visor_focus_slider"),
+                            modifier = Modifier.edgeSafeSlider().testTag("visor_focus_slider"),
                         )
 
                         // Orientación del encuadre simulado (cuerpo horizontal/vertical/auto)

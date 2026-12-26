@@ -9,7 +9,7 @@ Este repositorio (`AdriP-maker/Scene_Capture`) es **público (GPL-3.0)**, así q
 Por defecto usa **Gemini CLI + Google AI Studio (`GEMINI_API_KEY`)** sin requerir cuenta ni clave de Claude (`-Model gemini:gemini-helium`). Desde la carpeta de `Scene_Capture`, ejecuta:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\docs\testing\mobile-agent-testers\configure-testers.ps1 -Ref v0.2.0
+powershell -ExecutionPolicy Bypass -File .\docs\testing\mobile-agent-testers\configure-testers.ps1 -Ref v0.2.1
 ```
 
 - Usa `-Model gemini:gemini-3.5-flash-lite` (ultrarrápido/bajo costo) o `-Model gemini:gemini-4-neon` (mayor capacidad) para cambiar el modelo de Google AI Studio. Evita dejar `gemini` a secas (`auto`), ya que puede enrutar a modelos saturados con `503 UNAVAILABLE`.
@@ -28,9 +28,9 @@ Primero prueba **1 persona** (`mateo_es_r100`) para validar cuota y límites de 
 
 ```powershell
 cd ..\scene-capture-agent-testers
-gh workflow run agent-testers.yml -f ref=v0.2.0 -f model=gemini:gemini-helium -f android_personas=mateo_es_r100
+gh workflow run agent-testers.yml -f ref=v0.2.1 -f model=gemini:gemini-helium -f android_personas=mateo_es_r100
 # Cuando valides que la cuota funciona, lanza las 6 personas:
-gh workflow run agent-testers.yml -f ref=v0.2.0 -f model=gemini:gemini-helium
+gh workflow run agent-testers.yml -f ref=v0.2.1 -f model=gemini:gemini-helium
 # Cuando termine (en PowerShell usa Git Bash para que encuentre `gh` y tu llave local):
 & "$env:ProgramFiles\Git\bin\bash.exe" scripts/collect.sh <RUN_ID>
 ```
