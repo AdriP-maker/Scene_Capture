@@ -28,7 +28,9 @@ include(
     ":core:optics",
     ":core:exposure",
     ":core:astro",
+    ":core:vision",
     ":core:catalog",
     ":core:thermal",
     ":core:data",
+    ":render:gl",
 )

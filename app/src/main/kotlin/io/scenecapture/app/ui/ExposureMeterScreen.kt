@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -33,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.scenecapture.app.R
@@ -376,12 +378,19 @@ fun ExposureMeterScreen(
                     )
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("meter_spot_switch")
+                            .toggleable(
+                                value = spotMetering,
+                                role = Role.Switch,
+                                onValueChange = onSpotMeteringToggle,
+                            ),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(stringResource(R.string.meter_spot_toggle), style = MaterialTheme.typography.bodyMedium)
-                        Switch(checked = spotMetering, onCheckedChange = onSpotMeteringToggle)
+                        Switch(checked = spotMetering, onCheckedChange = null)
                     }
                 }
             }

@@ -31,6 +31,8 @@ import io.scenecapture.core.exposure.Ev
 import io.scenecapture.core.optics.Fov
 import io.scenecapture.core.thermal.ThermalBudget
 import io.scenecapture.core.thermal.ThermalLevel
+import io.scenecapture.core.vision.SceneAnalysisResult
+import io.scenecapture.core.vision.SceneLightAnalyzer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,6 +58,9 @@ class Camera2SessionController(
     private val _sessionState = MutableStateFlow<CameraSessionState>(CameraSessionState.Idle)
     override val sessionState: StateFlow<CameraSessionState> = _sessionState.asStateFlow()
 
+    private val _sceneAnalysis = MutableStateFlow<SceneAnalysisResult?>(null)
+    val sceneAnalysis: StateFlow<SceneAnalysisResult?> = _sceneAnalysis.asStateFlow()
+
     private var handlerThread: HandlerThread? = null
     private var backgroundHandler: Handler? = null
     private var backgroundExecutor: Executor? = null
@@ -63,9 +68,17 @@ class Camera2SessionController(
     private var cameraDevice: CameraDevice? = null
     private var captureSession: CameraCaptureSession? = null
     private var activeSurfaceHolder: SurfaceHolder? = null
+    private var activeExternalSurface: Surface? = null
+    private var externalStreamSizeCallback: ((Int, Int) -> Unit)? = null
     private var desiredLens: PhysicalLensInfo? = null
     private var headlessMeteringEnabled: Boolean = false
     private var headlessImageReader: ImageReader? = null
+    private var sceneAnalysisEnabled: Boolean = false
+    private var analysisRotationProvider: () -> Int = { 0 }
+    private var analysisImageReader: ImageReader? = null
+    private var analysisReusableBuffer: ByteArray? = null
+    private var lastAnalysisMs: Long = 0L
+    private var disableAnalysisForCurrentSession: Boolean = false
     private var activeLens: PhysicalLensInfo? = null
     private var activeStrategy: PhysicalLockStrategy? = null
     private var activeStream: SelectedPreviewStream? = null
@@ -88,11 +101,51 @@ class Camera2SessionController(
         reconcileSession()
     }
 
-    fun detachSurface() {
+    fun detachSurface(holder: SurfaceHolder? = null) {
+        var cleared = false
         synchronized(lock) {
-            activeSurfaceHolder = null
+            if (holder == null || activeSurfaceHolder === holder) {
+                activeSurfaceHolder = null
+                cleared = true
+            }
+        }
+        if (cleared) reconcileSession()
+    }
+
+    fun attachExternalSurface(surface: Surface, onStreamSize: (Int, Int) -> Unit) {
+        synchronized(lock) {
+            activeExternalSurface = surface
+            externalStreamSizeCallback = onStreamSize
         }
         reconcileSession()
+    }
+
+    fun detachExternalSurface(surface: Surface? = null) {
+        var cleared = false
+        synchronized(lock) {
+            if (surface == null || activeExternalSurface === surface) {
+                activeExternalSurface = null
+                externalStreamSizeCallback = null
+                cleared = true
+            }
+        }
+        if (cleared) reconcileSession()
+    }
+
+    fun setSceneAnalysisEnabled(enabled: Boolean, rotationDegProvider: () -> Int = { 0 }) {
+        val changed: Boolean
+        synchronized(lock) {
+            changed = sceneAnalysisEnabled != enabled
+            sceneAnalysisEnabled = enabled
+            analysisRotationProvider = rotationDegProvider
+            if (!enabled) {
+                _sceneAnalysis.value = null
+                disableAnalysisForCurrentSession = false
+            }
+        }
+        if (changed) {
+            reconcileSession()
+        }
     }
 
     fun setHeadlessMetering(enabled: Boolean, lens: PhysicalLensInfo?) {
@@ -112,6 +165,7 @@ class Camera2SessionController(
     ) {
         val shouldPause = budget.pauseCamera
         val wasPaused = thermalBudget.pauseCamera
+        val analysisAvailabilityChanged = (budget.analysisMaxFps > 0) != (thermalBudget.analysisMaxFps > 0)
         val changed = spotMetering != this.spotMetering ||
             manualFocusDiopters != this.manualFocusDiopters ||
             budget.targetFpsMax != this.thermalBudget.targetFpsMax ||
@@ -122,11 +176,16 @@ class Camera2SessionController(
 
         if (shouldPause) {
             closeInternal(keepDesired = true)
+            _sceneAnalysis.value = null
             _sessionState.value = CameraSessionState.PausedThermal
             return
         }
 
-        if (wasPaused) {
+        if (budget.analysisMaxFps <= 0) {
+            _sceneAnalysis.value = null
+        }
+
+        if (wasPaused || (analysisAvailabilityChanged && sceneAnalysisEnabled)) {
             reconcileSession()
             return
         }
@@ -185,12 +244,20 @@ class Camera2SessionController(
     }
 
     private fun reconcileSession() {
-        val snapshot = synchronized(lock) {
-            Triple(desiredLens, activeSurfaceHolder, headlessMeteringEnabled)
+        val lens: PhysicalLensInfo?
+        val holder: SurfaceHolder?
+        val externalSurface: Surface?
+        val externalSizeCb: ((Int, Int) -> Unit)?
+        val headless: Boolean
+        val wantAnalysis: Boolean
+        synchronized(lock) {
+            lens = desiredLens
+            holder = activeSurfaceHolder
+            externalSurface = activeExternalSurface
+            externalSizeCb = externalStreamSizeCallback
+            headless = headlessMeteringEnabled
+            wantAnalysis = sceneAnalysisEnabled && thermalBudget.analysisMaxFps > 0 && !disableAnalysisForCurrentSession
         }
-        val lens = snapshot.first
-        val holder = snapshot.second
-        val headless = snapshot.third
 
         if (thermalBudget.pauseCamera) {
             closeInternal(keepDesired = true)
@@ -202,7 +269,7 @@ class Camera2SessionController(
             PackageManager.PERMISSION_GRANTED
         if (!granted) {
             closeInternal(keepDesired = true)
-            _sessionState.value = if (holder != null || headless) {
+            _sessionState.value = if (holder != null || externalSurface != null || headless) {
                 CameraSessionState.Error("Permiso CAMERA requerido")
             } else {
                 CameraSessionState.Idle
@@ -210,8 +277,11 @@ class Camera2SessionController(
             return
         }
 
-        val previewSurface = holder?.surface?.takeIf { it.isValid }
-        val usePreview = previewSurface != null && lens != null
+        val validExternal = externalSurface?.takeIf { it.isValid }
+        val validHolderSurface = holder?.surface?.takeIf { it.isValid }
+        val useExternal = validExternal != null && lens != null
+        val useHolder = !useExternal && validHolderSurface != null && lens != null
+        val usePreview = useExternal || useHolder
         val useHeadless = !usePreview && headless && lens != null
 
         if (!usePreview && !useHeadless) {
@@ -225,12 +295,13 @@ class Camera2SessionController(
         } else {
             selectHeadlessMeteringStreamFor(selectedLens)
         }
-        val targetSurfaceTag = if (usePreview) {
-            "preview:${System.identityHashCode(previewSurface)}"
-        } else {
-            "headless"
+        val useAnalysis = usePreview && wantAnalysis
+        val targetSurfaceTag = when {
+            useExternal -> "external:${System.identityHashCode(validExternal)}"
+            useHolder -> "preview:${System.identityHashCode(validHolderSurface)}"
+            else -> "headless"
         }
-        val signature = "${selectedLens.selectionKey()}|$targetSurfaceTag|${stream.width}x${stream.height}"
+        val signature = "${selectedLens.selectionKey()}|$targetSurfaceTag|${stream.width}x${stream.height}|a=$useAnalysis"
 
         synchronized(lock) {
             if (signature == activeTargetSignature && (cameraDevice != null || isOpening)) {
@@ -243,9 +314,12 @@ class Camera2SessionController(
 
         val gen: Int
         val targetSurface: Surface
-        if (usePreview && holder != null && previewSurface != null) {
+        if (useExternal && validExternal != null) {
+            externalSizeCb?.invoke(stream.width, stream.height)
+            targetSurface = validExternal
+        } else if (useHolder && holder != null && validHolderSurface != null) {
             holder.setFixedSize(stream.width, stream.height)
-            targetSurface = previewSurface
+            targetSurface = validHolderSurface
         } else {
             val handler = backgroundHandler ?: return
             val reader = ImageReader.newInstance(stream.width, stream.height, ImageFormat.YUV_420_888, 2)
@@ -256,6 +330,56 @@ class Camera2SessionController(
                 headlessImageReader = reader
             }
             targetSurface = reader.surface
+        }
+
+        val analysisSurface: Surface? = if (useAnalysis) {
+            val handler = backgroundHandler
+            if (handler != null) {
+                val reader = ImageReader.newInstance(320, 240, ImageFormat.YUV_420_888, 2)
+                reader.setOnImageAvailableListener({ r ->
+                    val image = r.acquireLatestImage() ?: return@setOnImageAvailableListener
+                    try {
+                        val maxFps = thermalBudget.analysisMaxFps
+                        if (maxFps <= 0 || !sceneAnalysisEnabled) return@setOnImageAvailableListener
+                        val now = SystemClock.elapsedRealtime()
+                        val minIntervalMs = 1000L / maxFps.coerceAtLeast(1)
+                        if (now - lastAnalysisMs < minIntervalMs) return@setOnImageAvailableListener
+                        lastAnalysisMs = now
+
+                        val plane = image.planes[0]
+                        val byteBuf = plane.buffer
+                        val needed = byteBuf.remaining()
+                        var buf = analysisReusableBuffer
+                        if (buf == null || buf.size < needed) {
+                            buf = ByteArray(needed)
+                            analysisReusableBuffer = buf
+                        }
+                        byteBuf.get(buf, 0, needed)
+                        val rot = runCatching { analysisRotationProvider() }.getOrDefault(0)
+                        val result = SceneLightAnalyzer.analyzeYPlane(
+                            yPlane = buf,
+                            width = image.width,
+                            height = image.height,
+                            rowStride = plane.rowStride,
+                            rotationCwDeg = rot,
+                            timestampMs = now,
+                        )
+                        _sceneAnalysis.value = result
+                    } catch (_: Throwable) {
+                        // Descarta frames transitorios o de formato atípico sin interrumpir el visor.
+                    } finally {
+                        image.close()
+                    }
+                }, handler)
+                synchronized(lock) {
+                    analysisImageReader = reader
+                }
+                reader.surface
+            } else {
+                null
+            }
+        } else {
+            null
         }
 
         synchronized(lock) {
@@ -274,7 +398,7 @@ class Camera2SessionController(
                 PhysicalLockStrategy.DIRECT_PHYSICAL_CAMERA_ID
             else -> PhysicalLockStrategy.ZOOM_RATIO_WATCHDOG_FALLBACK
         }
-        openWithStrategy(gen, selectedLens, startStrategy, targetSurface, stream)
+        openWithStrategy(gen, selectedLens, startStrategy, targetSurface, analysisSurface, stream)
     }
 
     @SuppressLint("MissingPermission")
@@ -283,6 +407,7 @@ class Camera2SessionController(
         lens: PhysicalLensInfo,
         strategy: PhysicalLockStrategy,
         surface: Surface,
+        analysisSurface: Surface?,
         stream: SelectedPreviewStream,
     ) {
         val handler = backgroundHandler ?: return
@@ -317,7 +442,7 @@ class Camera2SessionController(
                             device.close()
                             return
                         }
-                        createSessionForStrategy(gen, device, lens, strategy, surface, stream)
+                        createSessionForStrategy(gen, device, lens, strategy, surface, analysisSurface, stream)
                     }
 
                     override fun onDisconnected(device: CameraDevice) {
@@ -344,7 +469,7 @@ class Camera2SessionController(
                             gen != openGeneration
                         }
                         if (stale) return
-                        fallbackFrom(gen, lens, strategy, surface, stream, "Camera2 error $error")
+                        fallbackFrom(gen, lens, strategy, surface, analysisSurface, stream, "Camera2 error $error")
                     }
                 },
                 handler,
@@ -352,7 +477,7 @@ class Camera2SessionController(
         } catch (e: Exception) {
             val stale = synchronized(lock) { gen != openGeneration }
             if (!stale) {
-                fallbackFrom(gen, lens, strategy, surface, stream, e.message ?: "openCamera failed")
+                fallbackFrom(gen, lens, strategy, surface, analysisSurface, stream, e.message ?: "openCamera failed")
             }
         }
     }
@@ -363,17 +488,27 @@ class Camera2SessionController(
         lens: PhysicalLensInfo,
         strategy: PhysicalLockStrategy,
         surface: Surface,
+        analysisSurface: Surface?,
         stream: SelectedPreviewStream,
     ) {
         val executor = backgroundExecutor ?: return
-        val outputConfig = OutputConfiguration(surface).apply {
-            if (strategy == PhysicalLockStrategy.PHYSICAL_STREAM_ON_LOGICAL && lens.physicalCameraId != null) {
-                setPhysicalCameraId(lens.physicalCameraId)
+        val outputs = mutableListOf(
+            OutputConfiguration(surface).apply {
+                if (strategy == PhysicalLockStrategy.PHYSICAL_STREAM_ON_LOGICAL && lens.physicalCameraId != null) {
+                    setPhysicalCameraId(lens.physicalCameraId)
+                }
+            }
+        )
+        if (analysisSurface != null && analysisSurface.isValid) {
+            outputs += OutputConfiguration(analysisSurface).apply {
+                if (strategy == PhysicalLockStrategy.PHYSICAL_STREAM_ON_LOGICAL && lens.physicalCameraId != null) {
+                    setPhysicalCameraId(lens.physicalCameraId)
+                }
             }
         }
         val sessionConfig = SessionConfiguration(
             SessionConfiguration.SESSION_REGULAR,
-            listOf(outputConfig),
+            outputs,
             executor,
             object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(session: CameraCaptureSession) {
@@ -402,7 +537,13 @@ class Camera2SessionController(
                     session.close()
                     val stale = synchronized(lock) { gen != openGeneration }
                     if (stale) return
-                    fallbackFrom(gen, lens, strategy, surface, stream, "onConfigureFailed")
+                    if (analysisSurface != null) {
+                        // Reintenta una vez solo con preview para no bloquear dispositivos LIMITED o emuladores.
+                        synchronized(lock) { disableAnalysisForCurrentSession = true }
+                        createSessionForStrategy(gen, device, lens, strategy, surface, null, stream)
+                        return
+                    }
+                    fallbackFrom(gen, lens, strategy, surface, null, stream, "onConfigureFailed")
                 }
             },
         )
@@ -415,12 +556,18 @@ class Camera2SessionController(
             true
         }
 
+        if (!supported && analysisSurface != null) {
+            synchronized(lock) { disableAnalysisForCurrentSession = true }
+            createSessionForStrategy(gen, device, lens, strategy, surface, null, stream)
+            return
+        }
+
         if (!supported && strategy == PhysicalLockStrategy.PHYSICAL_STREAM_ON_LOGICAL) {
             device.close()
             synchronized(lock) {
                 if (cameraDevice == device) cameraDevice = null
             }
-            fallbackFrom(gen, lens, strategy, surface, stream, "Configuración de stream físico no soportada")
+            fallbackFrom(gen, lens, strategy, surface, null, stream, "Configuración de stream físico no soportada")
             return
         }
 
@@ -431,7 +578,7 @@ class Camera2SessionController(
             synchronized(lock) {
                 if (cameraDevice == device) cameraDevice = null
             }
-            fallbackFrom(gen, lens, strategy, surface, stream, e.message ?: "createCaptureSession failed")
+            fallbackFrom(gen, lens, strategy, surface, analysisSurface, stream, e.message ?: "createCaptureSession failed")
         }
     }
 
@@ -440,6 +587,7 @@ class Camera2SessionController(
         lens: PhysicalLensInfo,
         failedStrategy: PhysicalLockStrategy,
         surface: Surface,
+        analysisSurface: Surface?,
         stream: SelectedPreviewStream,
         reason: String,
     ) {
@@ -461,7 +609,7 @@ class Camera2SessionController(
         if (!stillCurrent) return
 
         if (next != null && surface.isValid) {
-            openWithStrategy(gen, lens, next, surface, stream)
+            openWithStrategy(gen, lens, next, surface, analysisSurface, stream)
         } else {
             synchronized(lock) {
                 isOpening = false
@@ -476,6 +624,7 @@ class Camera2SessionController(
         val session: CameraCaptureSession
         val lens: PhysicalLensInfo
         val surface: Surface
+        val analysisSurface: Surface?
         val strategy: PhysicalLockStrategy?
         val cropArray: Rect?
         val handler: Handler
@@ -484,9 +633,15 @@ class Camera2SessionController(
             device = cameraDevice ?: return
             session = captureSession ?: return
             lens = activeLens ?: return
-            surface = activeSurfaceHolder?.surface?.takeIf { it.isValid }
+            surface = activeExternalSurface?.takeIf { it.isValid }
+                ?: activeSurfaceHolder?.surface?.takeIf { it.isValid }
                 ?: headlessImageReader?.surface?.takeIf { it.isValid }
                 ?: return
+            analysisSurface = if (!disableAnalysisForCurrentSession) {
+                analysisImageReader?.surface?.takeIf { it.isValid }
+            } else {
+                null
+            }
             strategy = activeStrategy
             cropArray = activeCropArray
             handler = backgroundHandler ?: return
@@ -496,6 +651,9 @@ class Camera2SessionController(
         try {
             val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
             builder.addTarget(surface)
+            if (analysisSurface != null) {
+                builder.addTarget(analysisSurface)
+            }
             builder.set(CaptureRequest.CONTROL_MODE, CameraMetadata.CONTROL_MODE_AUTO)
             builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, 0)
 
@@ -667,14 +825,17 @@ class Camera2SessionController(
         val oldSession: CameraCaptureSession?
         val oldDevice: CameraDevice?
         val oldReader: ImageReader?
+        val oldAnalysisReader: ImageReader?
         synchronized(lock) {
             openGeneration += 1
             oldSession = captureSession
             oldDevice = cameraDevice
             oldReader = headlessImageReader
+            oldAnalysisReader = analysisImageReader
             captureSession = null
             cameraDevice = null
             headlessImageReader = null
+            analysisImageReader = null
             activeLens = null
             activeStrategy = null
             activeStream = null
@@ -700,6 +861,11 @@ class Camera2SessionController(
             oldReader?.close()
         } catch (_: Exception) {
         }
+        try {
+            oldAnalysisReader?.close()
+        } catch (_: Exception) {
+        }
+        _sceneAnalysis.value = null
         if (_sessionState.value is CameraSessionState.Open) {
             _sessionState.value = CameraSessionState.Idle
         }

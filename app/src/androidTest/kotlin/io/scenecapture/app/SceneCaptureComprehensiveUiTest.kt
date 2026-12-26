@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.view.View
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -75,6 +76,10 @@ class SceneCaptureComprehensiveUiTest {
 
     @Test
     fun opticsVariableApertureZoomAndDiffractionWarning() {
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText(str(R.string.nav_optics))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText(str(R.string.nav_optics)).performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
             composeRule.onAllNodesWithTag("optics_focal_slider")
@@ -152,6 +157,13 @@ class SceneCaptureComprehensiveUiTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("EV100: 15.00").performScrollTo().assertIsDisplayed()
+
+        // F01: el switch de medición puntual debe estar fusionado como toggleable accesible
+        composeRule.onNodeWithTag("meter_spot_switch")
+            .performScrollTo()
+            .assertIsToggleable()
+            .performClick()
+        composeRule.onNodeWithTag("meter_spot_switch").performClick()
 
         composeRule.onNodeWithText("Av").performScrollTo().performClick()
         composeRule.onNodeWithText("Tv").performScrollTo().performClick()
@@ -332,6 +344,47 @@ class SceneCaptureComprehensiveUiTest {
         composeRule.onNodeWithTag("visor_focal_slider")
             .performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(18f) }
+        composeRule.onNodeWithTag("visor_controls_header").performClick()
+    }
+
+    @Test
+    fun visorGpuOverlayModesAndSceneAssistToggle() {
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithTag("visor_controls_header")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("visor_controls_header").performClick()
+        composeRule.waitUntil(timeoutMillis = 8_000) {
+            composeRule.onAllNodesWithTag("visor_shader_peaking")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("visor_shader_peaking").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("visor_shader_zebras").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("visor_shader_false_color").performScrollTo().performClick()
+
+        composeRule.waitUntil(timeoutMillis = 8_000) {
+            composeRule.onAllNodesWithTag("visor_ire_legend")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("visor_ire_legend").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("visor_scene_assist_toggle")
+            .performScrollTo()
+            .assertIsToggleable()
+            .performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("visor_scene_assist_card")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("visor_scene_assist_card").assertIsDisplayed()
+
+        // Restaura estado por defecto para pruebas deterministas
+        composeRule.onNodeWithTag("visor_scene_assist_toggle").performScrollTo().performClick()
+        composeRule.onNodeWithTag("visor_shader_off").performScrollTo().performClick()
         composeRule.onNodeWithTag("visor_controls_header").performClick()
     }
 }

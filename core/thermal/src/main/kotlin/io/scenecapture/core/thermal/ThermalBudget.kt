@@ -21,6 +21,8 @@ data class ThermalBudget(
     val uiFrameUpdateHz: Int,
     val pauseCamera: Boolean,
     val powerSaveActive: Boolean = false,
+    val allowGpuOverlays: Boolean = true,
+    val analysisMaxFps: Int = 5,
 ) {
     companion object {
         fun forLevel(level: ThermalLevel, powerSaveActive: Boolean = false): ThermalBudget {
@@ -30,7 +32,7 @@ data class ThermalBudget(
                 level
             }
             return when (effectiveLevel) {
-                ThermalLevel.NOMINAL, ThermalLevel.LIGHT -> ThermalBudget(
+                ThermalLevel.NOMINAL -> ThermalBudget(
                     level = level,
                     targetFpsMin = 30,
                     targetFpsMax = 30,
@@ -39,6 +41,21 @@ data class ThermalBudget(
                     uiFrameUpdateHz = 15,
                     pauseCamera = false,
                     powerSaveActive = powerSaveActive,
+                    allowGpuOverlays = true,
+                    analysisMaxFps = 5,
+                )
+
+                ThermalLevel.LIGHT -> ThermalBudget(
+                    level = level,
+                    targetFpsMin = 30,
+                    targetFpsMax = 30,
+                    maxPreviewWidth = 1920,
+                    maxPreviewHeight = 1080,
+                    uiFrameUpdateHz = 15,
+                    pauseCamera = false,
+                    powerSaveActive = powerSaveActive,
+                    allowGpuOverlays = true,
+                    analysisMaxFps = 3,
                 )
 
                 ThermalLevel.MODERATE -> ThermalBudget(
@@ -50,6 +67,8 @@ data class ThermalBudget(
                     uiFrameUpdateHz = 8,
                     pauseCamera = false,
                     powerSaveActive = powerSaveActive,
+                    allowGpuOverlays = true,
+                    analysisMaxFps = 2,
                 )
 
                 ThermalLevel.SEVERE -> ThermalBudget(
@@ -61,6 +80,8 @@ data class ThermalBudget(
                     uiFrameUpdateHz = 4,
                     pauseCamera = false,
                     powerSaveActive = powerSaveActive,
+                    allowGpuOverlays = false,
+                    analysisMaxFps = 0,
                 )
 
                 ThermalLevel.CRITICAL -> ThermalBudget(
@@ -72,6 +93,8 @@ data class ThermalBudget(
                     uiFrameUpdateHz = 1,
                     pauseCamera = true,
                     powerSaveActive = powerSaveActive,
+                    allowGpuOverlays = false,
+                    analysisMaxFps = 0,
                 )
             }
         }

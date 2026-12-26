@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -34,6 +35,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -54,6 +56,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,6 +77,7 @@ import io.scenecapture.core.data.AspectMask
 import io.scenecapture.core.data.CompositionGuide
 import io.scenecapture.core.data.SimulatedFrameOrientation
 import io.scenecapture.core.data.UserPreferences
+import io.scenecapture.core.data.ViewfinderOverlayMode
 import io.scenecapture.core.exposure.CameraExposureLimits
 import io.scenecapture.core.exposure.ExposureMode
 import io.scenecapture.core.exposure.ExposureSolver
@@ -86,6 +90,13 @@ import io.scenecapture.core.optics.FrameMapping
 import io.scenecapture.core.optics.FrameMappingResult
 import io.scenecapture.core.thermal.ThermalBudget
 import io.scenecapture.core.thermal.ThermalLevel
+import io.scenecapture.core.vision.FramingBalance
+import io.scenecapture.core.vision.LightingDirection
+import io.scenecapture.core.vision.LightingQuality
+import io.scenecapture.core.vision.SceneAnalysisResult
+import io.scenecapture.core.vision.SubjectRoi
+import io.scenecapture.render.gl.GlCameraPreviewView
+import io.scenecapture.render.gl.ViewfinderShaderMode
 import kotlin.math.abs
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -106,6 +117,9 @@ fun LiveFramingScreen(
     onSafeZonesToggle: (Boolean) -> Unit,
     onSpotMeteringToggle: (Boolean) -> Unit,
     onPinLens: (String?) -> Unit,
+    onOverlayModeChange: (ViewfinderOverlayMode) -> Unit,
+    onSceneAssistToggle: (Boolean) -> Unit,
+    sceneAnalysis: SceneAnalysisResult?,
     report: DeviceCameraReport,
     hasCameraPermission: Boolean,
     isResumed: Boolean,
@@ -173,6 +187,27 @@ fun LiveFramingScreen(
     val selectedSensorOrientation = selectedLensInfo?.lens?.sensorOrientationDeg ?: initialSensorOrientation
     val relRotation = ((selectedSensorOrientation - displayRotationDeg) % 360 + 360) % 360
     val swapsHwAxes = relRotation == 90 || relRotation == 270
+
+    val effectiveOverlayMode = if (thermalBudget.allowGpuOverlays) {
+        prefs.overlayMode
+    } else {
+        ViewfinderOverlayMode.OFF
+    }
+    val effectiveSceneAssist = prefs.sceneAssistEnabled && thermalBudget.analysisMaxFps > 0
+    val assistThrottled = (prefs.overlayMode != ViewfinderOverlayMode.OFF && !thermalBudget.allowGpuOverlays) ||
+        (prefs.sceneAssistEnabled && thermalBudget.analysisMaxFps == 0)
+
+    LaunchedEffect(effectiveSceneAssist, relRotation, isResumed, hasCameraPermission) {
+        cameraController.setSceneAnalysisEnabled(
+            enabled = isResumed && hasCameraPermission && effectiveSceneAssist,
+            rotationDegProvider = { relRotation },
+        )
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            cameraController.setSceneAnalysisEnabled(false)
+        }
+    }
 
     // Única fuente de apertura/conmutación: evita la doble apertura paralela con surfaceCreated.
     LaunchedEffect(
@@ -254,39 +289,78 @@ fun LiveFramingScreen(
                 .aspectRatio(uprightAspect, matchHeightConstraintsFirst = matchHeightFirst),
         ) {
             if (hasCameraPermission && selectedLensInfo != null && !thermalBudget.pauseCamera) {
-                var holderRef by remember { mutableStateOf<SurfaceHolder?>(null) }
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { ctx ->
-                        SurfaceView(ctx).apply {
-                            holder.addCallback(
-                                object : SurfaceHolder.Callback {
-                                    override fun surfaceCreated(holder: SurfaceHolder) {
-                                        holderRef = holder
-                                        cameraController.attachSurface(holder)
-                                    }
+                if (effectiveOverlayMode == ViewfinderOverlayMode.OFF) {
+                    var holderRef by remember { mutableStateOf<SurfaceHolder?>(null) }
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { ctx ->
+                            SurfaceView(ctx).apply {
+                                holder.addCallback(
+                                    object : SurfaceHolder.Callback {
+                                        override fun surfaceCreated(holder: SurfaceHolder) {
+                                            holderRef = holder
+                                            cameraController.attachSurface(holder)
+                                        }
 
-                                    override fun surfaceChanged(
-                                        holder: SurfaceHolder,
-                                        format: Int,
-                                        width: Int,
-                                        height: Int,
-                                    ) = Unit
+                                        override fun surfaceChanged(
+                                            holder: SurfaceHolder,
+                                            format: Int,
+                                            width: Int,
+                                            height: Int,
+                                        ) = Unit
 
-                                    override fun surfaceDestroyed(holder: SurfaceHolder) {
-                                        if (holderRef === holder) {
-                                            holderRef = null
-                                            cameraController.detachSurface()
+                                        override fun surfaceDestroyed(holder: SurfaceHolder) {
+                                            if (holderRef === holder) {
+                                                holderRef = null
+                                                cameraController.detachSurface(holder)
+                                            }
                                         }
                                     }
-                                }
-                            )
+                                )
+                            }
+                        },
+                    )
+                    DisposableEffect(Unit) {
+                        onDispose {
+                            val current = holderRef
+                            holderRef = null
+                            if (current != null) {
+                                cameraController.detachSurface(current)
+                            }
                         }
-                    },
-                )
-                DisposableEffect(Unit) {
-                    onDispose {
-                        cameraController.detachSurface()
+                    }
+                } else {
+                    val shaderMode = effectiveOverlayMode.toShaderMode()
+                    var glSurfaceRef by remember { mutableStateOf<Surface?>(null) }
+                    var glViewRef by remember { mutableStateOf<GlCameraPreviewView?>(null) }
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { ctx ->
+                            lateinit var view: GlCameraPreviewView
+                            view = GlCameraPreviewView(ctx) { surface ->
+                                glSurfaceRef = surface
+                                cameraController.attachExternalSurface(surface) { w, h ->
+                                    view.updateBufferSize(w, h)
+                                }
+                            }
+                            view.setShaderMode(shaderMode)
+                            glViewRef = view
+                            view
+                        },
+                        update = { view ->
+                            view.setShaderMode(shaderMode)
+                        },
+                    )
+                    DisposableEffect(Unit) {
+                        onDispose {
+                            val surface = glSurfaceRef
+                            glSurfaceRef = null
+                            if (surface != null) {
+                                cameraController.detachExternalSurface(surface)
+                            }
+                            glViewRef?.release()
+                            glViewRef = null
+                        }
                     }
                 }
             }
@@ -300,6 +374,7 @@ fun LiveFramingScreen(
                 showHorizonLevel = hasCameraPermission && !thermalBudget.pauseCamera,
                 levelReading = levelReading,
                 lockIntact = lockIntact,
+                subjectRoi = if (effectiveSceneAssist) sceneAnalysis?.subjectRoi else null,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -442,6 +517,36 @@ fun LiveFramingScreen(
                         fg = Color(0xFF81C784),
                     )
                 }
+            }
+
+            if (effectiveOverlayMode == ViewfinderOverlayMode.FALSE_COLOR) {
+                Surface(
+                    color = Color(0xCC111317),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.testTag("visor_ire_legend"),
+                ) {
+                    Text(
+                        text = stringResource(R.string.visor_ire_legend),
+                        color = Color(0xFFECEFF4),
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            if (assistThrottled) {
+                StatusPill(
+                    text = stringResource(R.string.visor_thermal_assist_paused),
+                    bg = Color(0xDD5A3B00),
+                    fg = Color(0xFFFFE082),
+                )
+            }
+
+            if (effectiveSceneAssist) {
+                SceneAssistCard(
+                    analysis = sceneAnalysis,
+                    modifier = Modifier.testTag("visor_scene_assist_card"),
+                )
             }
         }
 
@@ -634,6 +739,56 @@ fun LiveFramingScreen(
                             )
                         }
 
+                        // Asistencia GPU (OpenGL ES 3.0): Peaking / Zebras / False Color
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                stringResource(R.string.visor_gpu_label),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.align(Alignment.CenterVertically),
+                            )
+                            val gpuModes = listOf(
+                                Triple(ViewfinderOverlayMode.OFF, R.string.visor_shader_off, "visor_shader_off"),
+                                Triple(ViewfinderOverlayMode.FOCUS_PEAKING, R.string.visor_shader_peaking, "visor_shader_peaking"),
+                                Triple(ViewfinderOverlayMode.ZEBRAS, R.string.visor_shader_zebras, "visor_shader_zebras"),
+                                Triple(ViewfinderOverlayMode.FALSE_COLOR, R.string.visor_shader_false_color, "visor_shader_false_color"),
+                            )
+                            gpuModes.forEach { (mode, labelRes, tag) ->
+                                FilterChip(
+                                    selected = prefs.overlayMode == mode,
+                                    onClick = { onOverlayModeChange(mode) },
+                                    modifier = Modifier.testTag(tag),
+                                    label = { Text(stringResource(labelRes), maxLines = 1, softWrap = false) },
+                                )
+                            }
+                        }
+
+                        // Análisis de escena en vivo (histograma 32-bins, luz y balance de encuadre)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("visor_scene_assist_toggle")
+                                .toggleable(
+                                    value = prefs.sceneAssistEnabled,
+                                    role = Role.Switch,
+                                    onValueChange = onSceneAssistToggle,
+                                )
+                                .padding(vertical = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                stringResource(R.string.visor_scene_assist_toggle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White,
+                            )
+                            Switch(checked = prefs.sceneAssistEnabled, onCheckedChange = null)
+                        }
+
                         // Selector de lente físico (Auto vs fijado manual)
                         if (report.backLenses.size > 1) {
                             Row(
@@ -687,6 +842,7 @@ private fun FramingOverlayCanvas(
     showHorizonLevel: Boolean,
     levelReading: LevelReading,
     lockIntact: Boolean,
+    subjectRoi: SubjectRoi?,
     modifier: Modifier = Modifier,
 ) {
     Canvas(modifier = modifier) {
@@ -803,6 +959,23 @@ private fun FramingOverlayCanvas(
             )
         }
 
+        // Caja de sujeto sugerida por saliencia (:core:vision)
+        if (subjectRoi != null) {
+            val rx = subjectRoi.left * w
+            val ry = subjectRoi.top * h
+            val rwRoi = (subjectRoi.right - subjectRoi.left).coerceAtLeast(0.05f) * w
+            val rhRoi = (subjectRoi.bottom - subjectRoi.top).coerceAtLeast(0.05f) * h
+            drawRect(
+                color = Color(0xCC56B4E9),
+                topLeft = Offset(rx, ry),
+                size = Size(rwRoi, rhRoi),
+                style = Stroke(
+                    width = 2.5f,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)),
+                ),
+            )
+        }
+
         // Nivel electrónico central (solo cuando el feed activo no tiene botón central)
         if (showHorizonLevel && levelReading.available) {
             val levelColor = if (abs(levelReading.rollDeg) <= 0.5f) Color(0xFF81C784) else Color(0xAAFFFFFF)
@@ -849,4 +1022,106 @@ private fun HudMetric(label: String, value: String) {
             softWrap = false,
         )
     }
+}
+
+@Composable
+private fun SceneAssistCard(
+    analysis: SceneAnalysisResult?,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = Color(0xCC111317),
+        shape = RoundedCornerShape(10.dp),
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (analysis == null) {
+                Text(
+                    text = stringResource(R.string.visor_scene_analyzing),
+                    color = Color(0xFF56B4E9),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            } else {
+                val dirLabel = stringResource(
+                    when (analysis.lightingDirection) {
+                        LightingDirection.FRONT_EVEN -> R.string.visor_light_front
+                        LightingDirection.LEFT_SIDE -> R.string.visor_light_left
+                        LightingDirection.RIGHT_SIDE -> R.string.visor_light_right
+                        LightingDirection.TOP_DOWN -> R.string.visor_light_top
+                        LightingDirection.BACKLIT -> R.string.visor_light_backlit
+                        LightingDirection.LOW_KEY -> R.string.visor_light_low_key
+                    }
+                )
+                val qualLabel = stringResource(
+                    when (analysis.lightingQuality) {
+                        LightingQuality.SOFT_EVEN -> R.string.visor_quality_soft
+                        LightingQuality.BALANCED -> R.string.visor_quality_balanced
+                        LightingQuality.HARD_HIGH_CONTRAST -> R.string.visor_quality_hard
+                        LightingQuality.CLIPPED_HIGHLIGHTS -> R.string.visor_quality_clipped
+                        LightingQuality.UNDEREXPOSED -> R.string.visor_quality_under
+                    }
+                )
+                val frameLabel = stringResource(
+                    when (analysis.framingBalance) {
+                        FramingBalance.CENTERED -> R.string.visor_frame_centered
+                        FramingBalance.RULE_OF_THIRDS_LEFT -> R.string.visor_frame_thirds_left
+                        FramingBalance.RULE_OF_THIRDS_RIGHT -> R.string.visor_frame_thirds_right
+                        FramingBalance.TOP_HEAVY -> R.string.visor_frame_top
+                        FramingBalance.BOTTOM_HEAVY -> R.string.visor_frame_bottom
+                        FramingBalance.UNIFORM -> R.string.visor_frame_uniform
+                    }
+                )
+                Text(
+                    text = stringResource(
+                        R.string.visor_scene_summary,
+                        dirLabel,
+                        qualLabel,
+                        frameLabel,
+                        analysis.highlightClipPct,
+                    ),
+                    color = Color(0xFFECEFF4),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+                MiniHistogramCanvas(
+                    histogram = analysis.histogram32,
+                    modifier = Modifier.fillMaxWidth().height(26.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniHistogramCanvas(
+    histogram: IntArray,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        val bins = histogram.size.coerceAtLeast(1)
+        val barW = size.width / bins.toFloat()
+        histogram.forEachIndexed { idx, value ->
+            val norm = (value / 100f).coerceIn(0f, 1f)
+            val barH = norm * size.height
+            val color = when {
+                idx >= bins - 2 && norm > 0.08f -> Color(0xFFFF6B6B)
+                idx <= 1 && norm > 0.12f -> Color(0xFF56B4E9)
+                else -> Color(0xCCF5A623)
+            }
+            drawRect(
+                color = color,
+                topLeft = Offset(idx * barW + 0.5f, size.height - barH),
+                size = Size((barW - 1f).coerceAtLeast(1f), barH),
+            )
+        }
+    }
+}
+
+private fun ViewfinderOverlayMode.toShaderMode(): ViewfinderShaderMode = when (this) {
+    ViewfinderOverlayMode.OFF -> ViewfinderShaderMode.OFF
+    ViewfinderOverlayMode.FOCUS_PEAKING -> ViewfinderShaderMode.FOCUS_PEAKING
+    ViewfinderOverlayMode.ZEBRAS -> ViewfinderShaderMode.ZEBRAS
+    ViewfinderOverlayMode.FALSE_COLOR -> ViewfinderShaderMode.FALSE_COLOR
 }

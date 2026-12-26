@@ -118,4 +118,32 @@
     <string name="gear_thermal_title">Gobernador térmico</string>
     <string name="gear_power_save_active">ahorro de batería activo</string>
     <string name="gear_no_back_lenses">No se detectaron cámaras traseras accesibles en este entorno.</string>
+
+    <string name="visor_gpu_label">GPU</string>
+    <string name="visor_shader_off">Normal</string>
+    <string name="visor_shader_peaking">Peaking</string>
+    <string name="visor_shader_zebras">Zebras</string>
+    <string name="visor_shader_false_color">False Color</string>
+    <string name="visor_ire_legend">IRE: violeta &lt;5% · azul 5–12% · verde 18% · rosa piel · amarillo 90% · rojo &gt;95%</string>
+    <string name="visor_scene_assist_toggle">Análisis de escena en vivo</string>
+    <string name="visor_scene_analyzing">Analizando escena e histograma…</string>
+    <string name="visor_thermal_assist_paused">Shaders / análisis pausados por temperatura</string>
+    <string name="visor_light_front">Frontal</string>
+    <string name="visor_light_left">Lateral izq.</string>
+    <string name="visor_light_right">Lateral der.</string>
+    <string name="visor_light_top">Cenital</string>
+    <string name="visor_light_backlit">Contraluz</string>
+    <string name="visor_light_low_key">Clave baja</string>
+    <string name="visor_quality_soft">Suave</string>
+    <string name="visor_quality_balanced">Equilibrada</string>
+    <string name="visor_quality_hard">Alto contraste</string>
+    <string name="visor_quality_clipped">Luces quemadas</string>
+    <string name="visor_quality_under">Subexpuesta</string>
+    <string name="visor_frame_centered">Centrado</string>
+    <string name="visor_frame_thirds_left">1/3 izq.</string>
+    <string name="visor_frame_thirds_right">1/3 der.</string>
+    <string name="visor_frame_top">Superior</string>
+    <string name="visor_frame_bottom">Inferior</string>
+    <string name="visor_frame_uniform">Uniforme</string>
+    <string name="visor_scene_summary">%1$s · %2$s · %3$s · Clip %4$.0f%%</string>
 </resources>

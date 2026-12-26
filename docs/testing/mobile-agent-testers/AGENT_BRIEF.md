@@ -33,15 +33,18 @@ Android
 1. **Camera permission denied vs granted (`Visor` / `Viewfinder`):**
    - If denied, verify the simulated canvas renders cleanly, the horizon level line does NOT overlap the `Conceder cámara` / `Grant camera` button, and all other tabs remain usable.
    - If granted, verify the preview is upright and unstretched.
-2. **Framing orientation & controls drawer (`Visor` / `Viewfinder`):**
+2. **Framing orientation, sliders, GPU overlays & scene assist (`Visor` / `Viewfinder`):**
    - Expand `▲ Controles` / `▲ Controls`.
    - Switch `Encuadre` / `Frame` (`Horizontal`, `Vertical`, `Según giro` / `Auto-rotate`), composition guides, aspect masks (`2.39:1`, `4:5`), and safe zones.
-   - Slide focal length (`18 mm → 45 mm`) and confirm max aperture changes (`f/4.5 → f/6.3`).
+   - Slide focal length (`18 mm → 45 mm`): confirm dragging from the left edge does NOT trigger Android Back navigation and max aperture changes (`f/4.5 → f/6.3`).
+   - Test `GPU` modes (`Peaking`, `Zebras`, `False Color` — confirm IRE legend appears, then return to `Normal` / `Off`).
+   - Toggle `Análisis de escena en vivo` / `Live scene analysis` and confirm the histogram/lighting card appears (with camera granted or analyzing placeholder).
 3. **Optics calculator (`Óptica` / `Optics`):**
    - Toggle CoC criterion (`Estándar` / `Zeiss`) and confirm `H`, `Dn`, and `Df` update.
    - Check aperture label wrapping and `MetricRow` spacing.
 4. **Exposure meter & Solar schedule (`Exposímetro` / `Meter` / `Luz`):**
    - Test `Directo` / `Direct`, `Calibrado (Pro)` / `Calibrated (Pro)` (v0.2.0+), OLS calibration wizard if present, and `EV100 manual` with `P / Av / Tv`.
+   - Toggle `Medición puntual (12 %)` / `Spot metering (12%)` and verify it is exposed as an accessible labeled switch (v0.3.0 fix for `F01`).
    - Confirm the screen honestly reports missing `CAMERA` permission instead of silently faking live `EV100 12.0`.
    - If `Sol y Hora Dorada` / `Sun & Golden Hour` is present (v0.2.0+), test city presets and day offsets.
 5. **Local gear CRUD & persistence (`Equipo` / `Gear`):**
@@ -63,4 +66,5 @@ Write both files with the Write tool (writing through the shell is blocked).
    - Device-specific layout problems (same format, shorter).
    - The persona's opinion in their own words: would they keep the app? score /10.
 2. `results/<persona>/findings.json`:
+   **CRITICAL:** must be a top-level JSON **object** with keys `"score"` and `"issues"` — **NEVER** a top-level array `[...]`:
    `{"score": 7, "issues": [{"title": "...", "severity": "major", "screen": "Visor", "screens": ["05", "06"]}]}`

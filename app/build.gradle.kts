@@ -85,8 +85,8 @@ android {
         applicationId = "io.scenecapture.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.2.1"
+        versionCode = 6
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -146,9 +146,11 @@ dependencies {
     implementation(project(":core:optics"))
     implementation(project(":core:exposure"))
     implementation(project(":core:astro"))
+    implementation(project(":core:vision"))
     implementation(project(":core:catalog"))
     implementation(project(":core:thermal"))
     implementation(project(":core:data"))
+    implementation(project(":render:gl"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

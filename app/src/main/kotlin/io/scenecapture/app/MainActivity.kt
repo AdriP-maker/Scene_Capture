@@ -74,6 +74,7 @@ private fun SceneCaptureApp(container: AppContainer) {
     val repository by container.catalogStore.repository.collectAsState()
     val prefs by container.preferencesRepository.preferences.collectAsState(initial = UserPreferences())
     val sessionState by container.cameraController.sessionState.collectAsState()
+    val sceneAnalysis by container.cameraController.sceneAnalysis.collectAsState()
     val levelReading by container.horizonLevelMonitor.reading.collectAsState()
     val thermalBudget by container.thermalMonitor.budget.collectAsState()
 
@@ -262,6 +263,9 @@ private fun SceneCaptureApp(container: AppContainer) {
                 onSafeZonesToggle = { e -> scope.launch { container.preferencesRepository.setShowSafeZones(e) } },
                 onSpotMeteringToggle = { e -> scope.launch { container.preferencesRepository.setSpotMetering(e) } },
                 onPinLens = { k -> scope.launch { container.preferencesRepository.setPinnedPhysicalLensKey(k) } },
+                onOverlayModeChange = { m -> scope.launch { container.preferencesRepository.setOverlayMode(m) } },
+                onSceneAssistToggle = { e -> scope.launch { container.preferencesRepository.setSceneAssistEnabled(e) } },
+                sceneAnalysis = sceneAnalysis,
                 report = cameraReport,
                 hasCameraPermission = hasCameraPermission,
                 isResumed = isResumed,

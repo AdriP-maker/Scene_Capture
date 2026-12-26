@@ -13,15 +13,32 @@ class ThermalGovernorPolicyTest {
         val nominal = policy.evaluate(ThermalLevel.NOMINAL, thermalHeadroom = null, powerSaveActive = false, nowMs = 0L)
         assertEquals(ThermalLevel.NOMINAL, nominal.level)
         assertEquals(30, nominal.targetFpsMax)
+        assertTrue(nominal.allowGpuOverlays)
+        assertEquals(5, nominal.analysisMaxFps)
         assertFalse(nominal.pauseCamera)
+
+        val light = policy.evaluate(ThermalLevel.LIGHT, thermalHeadroom = null, powerSaveActive = false, nowMs = 500L)
+        assertEquals(ThermalLevel.LIGHT, light.level)
+        assertTrue(light.allowGpuOverlays)
+        assertEquals(3, light.analysisMaxFps)
 
         val moderate = policy.evaluate(ThermalLevel.MODERATE, thermalHeadroom = null, powerSaveActive = false, nowMs = 1_000L)
         assertEquals(ThermalLevel.MODERATE, moderate.level)
         assertEquals(24, moderate.targetFpsMax)
         assertEquals(1280, moderate.maxPreviewWidth)
+        assertTrue(moderate.allowGpuOverlays)
+        assertEquals(2, moderate.analysisMaxFps)
+
+        val severe = policy.evaluate(ThermalLevel.SEVERE, thermalHeadroom = null, powerSaveActive = false, nowMs = 1_500L)
+        assertEquals(ThermalLevel.SEVERE, severe.level)
+        assertFalse(severe.allowGpuOverlays)
+        assertEquals(0, severe.analysisMaxFps)
+        assertFalse(severe.pauseCamera)
 
         val critical = policy.evaluate(ThermalLevel.CRITICAL, thermalHeadroom = null, powerSaveActive = false, nowMs = 2_000L)
         assertEquals(ThermalLevel.CRITICAL, critical.level)
+        assertFalse(critical.allowGpuOverlays)
+        assertEquals(0, critical.analysisMaxFps)
         assertTrue(critical.pauseCamera)
 
         // A los 10 s de enfriar debe seguir en CRITICAL por histéresis
@@ -33,6 +50,8 @@ class ThermalGovernorPolicyTest {
         val cooled = policy.evaluate(ThermalLevel.NOMINAL, thermalHeadroom = null, powerSaveActive = false, nowMs = 32_500L)
         assertEquals(ThermalLevel.NOMINAL, cooled.level)
         assertFalse(cooled.pauseCamera)
+        assertTrue(cooled.allowGpuOverlays)
+        assertEquals(5, cooled.analysisMaxFps)
         assertEquals(30, cooled.targetFpsMax)
     }
 
@@ -43,6 +62,8 @@ class ThermalGovernorPolicyTest {
         assertEquals(ThermalLevel.LIGHT, budget.level)
         assertEquals(24, budget.targetFpsMax)
         assertTrue(budget.powerSaveActive)
+        assertTrue(budget.allowGpuOverlays)
+        assertEquals(2, budget.analysisMaxFps)
         assertFalse(budget.pauseCamera)
     }
 }

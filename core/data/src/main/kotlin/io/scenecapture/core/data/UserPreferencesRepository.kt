@@ -37,6 +37,13 @@ enum class SimulatedFrameOrientation {
     FOLLOW_DEVICE,
 }
 
+enum class ViewfinderOverlayMode {
+    OFF,
+    FOCUS_PEAKING,
+    ZEBRAS,
+    FALSE_COLOR,
+}
+
 data class UserPreferences(
     val selectedCameraId: String = CatalogRepository.DEFAULT_CAMERA_ID,
     val selectedLensId: String = CatalogRepository.DEFAULT_LENS_ID,
@@ -54,6 +61,8 @@ data class UserPreferences(
     val observerLatDeg: Double = 8.9824,
     val observerLonDeg: Double = -79.5199,
     val observerLocationLabel: String = "Ciudad de Panamá",
+    val overlayMode: ViewfinderOverlayMode = ViewfinderOverlayMode.OFF,
+    val sceneAssistEnabled: Boolean = false,
 )
 
 /** Preferencias persistentes de campo gestionadas con Jetpack DataStore. */
@@ -90,6 +99,10 @@ class UserPreferencesRepository(
             observerLatDeg = p[KEY_OBSERVER_LAT] ?: 8.9824,
             observerLonDeg = p[KEY_OBSERVER_LON] ?: -79.5199,
             observerLocationLabel = p[KEY_OBSERVER_LABEL] ?: "Ciudad de Panamá",
+            overlayMode = runCatching {
+                ViewfinderOverlayMode.valueOf(p[KEY_OVERLAY_MODE] ?: ViewfinderOverlayMode.OFF.name)
+            }.getOrDefault(ViewfinderOverlayMode.OFF),
+            sceneAssistEnabled = p[KEY_SCENE_ASSIST] ?: false,
         )
     }
 
@@ -164,6 +177,14 @@ class UserPreferencesRepository(
         }
     }
 
+    suspend fun setOverlayMode(mode: ViewfinderOverlayMode) {
+        dataStore.edit { it[KEY_OVERLAY_MODE] = mode.name }
+    }
+
+    suspend fun setSceneAssistEnabled(enabled: Boolean) {
+        dataStore.edit { it[KEY_SCENE_ASSIST] = enabled }
+    }
+
     private companion object {
         val KEY_CAMERA_ID = stringPreferencesKey("selected_camera_id")
         val KEY_LENS_ID = stringPreferencesKey("selected_lens_id")
@@ -181,5 +202,7 @@ class UserPreferencesRepository(
         val KEY_OBSERVER_LAT = doublePreferencesKey("observer_lat_deg")
         val KEY_OBSERVER_LON = doublePreferencesKey("observer_lon_deg")
         val KEY_OBSERVER_LABEL = stringPreferencesKey("observer_location_label")
+        val KEY_OVERLAY_MODE = stringPreferencesKey("viewfinder_overlay_mode")
+        val KEY_SCENE_ASSIST = booleanPreferencesKey("scene_assist_enabled")
     }
 }

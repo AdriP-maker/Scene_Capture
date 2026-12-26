@@ -20,7 +20,7 @@ jobs:
           yes | "$SDK_MANAGER" --licenses > /dev/null || true
           "$SDK_MANAGER" "platforms;android-36" "build-tools;36.0.0" > /dev/null
       - uses: gradle/actions/setup-gradle@v4
-      - name: Run unit tests (optics, exposure, astro, catalog, thermal, hal)
-        run: ./gradlew :core:optics:test :core:exposure:test :core:astro:test :core:catalog:test :core:thermal:testDebugUnitTest :camera:hal:testDebugUnitTest --stacktrace
+      - name: Run unit tests (optics, exposure, astro, vision, catalog, thermal, hal, gl)
+        run: ./gradlew :core:optics:test :core:exposure:test :core:astro:test :core:vision:test :core:catalog:test :core:thermal:testDebugUnitTest :camera:hal:testDebugUnitTest :render:gl:testDebugUnitTest --stacktrace
       - name: Assemble foss & full debug APKs, androidTest APKs, and run Lint
         run: ./gradlew :core:data:assembleDebugAndroidTest :app:assembleFossDebug :app:assembleFullDebug :app:assembleFossDebugAndroidTest :app:lintFossDebug --stacktrace

@@ -29,6 +29,7 @@ dependencies {
     api(project(":core:optics"))
     api(project(":core:exposure"))
     api(project(":core:thermal"))
+    api(project(":core:vision"))
     api(libs.kotlinx.coroutines.core)
     implementation(libs.androidx.core.ktx)
     testImplementation(libs.junit)
