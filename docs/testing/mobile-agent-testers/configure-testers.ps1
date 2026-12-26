@@ -7,7 +7,8 @@
 param(
   [string]$RepoName = "scene-capture-agent-testers",
   [string]$TargetDir = "",
-  [string]$Ref = "v0.2.0"
+  [string]$Ref = "v0.2.0",
+  [string]$Model = "gemini"
 )
 
 $ErrorActionPreference = "Stop"
@@ -105,15 +106,85 @@ try {
     $ErrorActionPreference = $prev
   }
 
-  $runSetup = $true
-  if ($secretNames -contains "ARTIFACT_PASSPHRASE") {
-    $ans = Read-Host "Secret ARTIFACT_PASSPHRASE already exists. Re-run .\setup.ps1? (y/N)"
-    if ($ans -ne "y" -and $ans -ne "Y") { $runSetup = $false }
-  }
-  if ($runSetup) {
-    Write-Host "Running interactive .\setup.ps1 (creates your local encryption key pair and Claude secret)..."
-    powershell -ExecutionPolicy Bypass -File .\setup.ps1
-    if ($LASTEXITCODE -ne 0) { throw "setup.ps1 failed" }
+  if ($Model -like "gemini*") {
+    $openssl = (Get-Command openssl -ErrorAction SilentlyContinue).Source
+    if (-not $openssl) {
+      $gitDir = Split-Path (Split-Path (Get-Command git).Source)
+      $openssl = @("$gitDir\usr\bin\openssl.exe", "$env:ProgramFiles\Git\usr\bin\openssl.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+    }
+    if (-not $openssl) { throw "openssl not found: install Git for Windows (winget install --id Git.Git)" }
+
+    $repo = (gh repo view --json nameWithOwner -q .nameWithOwner).Trim()
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($repo)) { throw "Could not determine GitHub repository nameWithOwner" }
+
+    $keyDir = Join-Path $HOME ".mobile-agent-testers"
+    New-Item -ItemType Directory -Force -Path $keyDir | Out-Null
+    $priv = Join-Path $keyDir (($repo -replace "/", "_") + ".pem")
+    if (-not (Test-Path $priv)) {
+      & $openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out $priv
+      if ($LASTEXITCODE -ne 0) { throw "openssl genpkey failed" }
+      Write-Host "Private key created: $priv (keep it safe, never commit it)"
+    }
+    & $openssl pkey -in $priv -pubout -out (Join-Path $TargetDir "results_public.pem")
+    if ($LASTEXITCODE -ne 0) { throw "openssl pkey export failed" }
+
+    if ($secretNames -notcontains "ARTIFACT_PASSPHRASE") {
+      $bytes = New-Object byte[] 32
+      [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+      $passphrase = ($bytes | ForEach-Object { $_.ToString("x2") }) -join ""
+      $passphrase | gh secret set ARTIFACT_PASSPHRASE
+      if ($LASTEXITCODE -ne 0) { throw "gh secret set ARTIFACT_PASSPHRASE failed" }
+      Remove-Variable passphrase
+      Write-Host "Secret ARTIFACT_PASSPHRASE set"
+    }
+
+    $setGeminiKey = $true
+    if ($secretNames -contains "GEMINI_API_KEY") {
+      $ans = Read-Host "Secret GEMINI_API_KEY already exists. Replace it? (y/N)"
+      if ($ans -ne "y" -and $ans -ne "Y") { $setGeminiKey = $false }
+    }
+    if ($setGeminiKey) {
+      [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+      while ($true) {
+        $secure = Read-Host "Paste your Google AI Studio API key for GEMINI_API_KEY (hidden)" -AsSecureString
+        $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+        try { $plain = ([Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr)).Trim() }
+        finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+        if (-not $plain) { Write-Host "Nothing pasted, try again."; continue }
+
+        $status = 0
+        try {
+          $status = [int](Invoke-WebRequest -Uri "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1" -Headers @{ "x-goog-api-key" = $plain } -TimeoutSec 15 -UseBasicParsing -ErrorAction Stop).StatusCode
+        } catch {
+          if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
+        }
+        if ($status -in @(400, 401, 403)) {
+          Write-Host "Google AI Studio refused this key (HTTP $status): paste another one."
+          continue
+        }
+        if ($status -eq 200) {
+          Write-Host "Key verified with Google AI Studio."
+        } elseif ($status -eq 0) {
+          Write-Host "Warning: could not verify key due to network timeout/error; saving anyway."
+        }
+        break
+      }
+      $plain | gh secret set GEMINI_API_KEY
+      if ($LASTEXITCODE -ne 0) { throw "gh secret set GEMINI_API_KEY failed" }
+      Remove-Variable plain
+      Write-Host "Secret GEMINI_API_KEY set"
+    }
+  } else {
+    $runSetup = $true
+    if ($secretNames -contains "ARTIFACT_PASSPHRASE") {
+      $ans = Read-Host "Secret ARTIFACT_PASSPHRASE already exists. Re-run .\setup.ps1? (y/N)"
+      if ($ans -ne "y" -and $ans -ne "Y") { $runSetup = $false }
+    }
+    if ($runSetup) {
+      Write-Host "Running interactive .\setup.ps1 (creates your local encryption key pair and Claude secret)..."
+      powershell -ExecutionPolicy Bypass -File .\setup.ps1
+      if ($LASTEXITCODE -ne 0) { throw "setup.ps1 failed" }
+    }
   }
 
   # Copy Scene Capture brief
@@ -142,10 +213,11 @@ try {
     $wf = $wf -replace '(apk_path:\r?\n\s+description:[^\r\n]+\r?\n\s+default:\s*)[^\r\n]+', '${1}app/build/outputs/apk/foss/debug/app-foss-debug.apk'
     $wf = $wf -replace '(source_repo:\r?\n\s+description:[^\r\n]+\r?\n\s+default:\s*)"[^"]*"', '${1}"AdriP-maker/Scene_Capture"'
     $wf = $wf -replace '(ref:\r?\n\s+description:[^\r\n]+\r?\n\s+default:\s*)"[^"]*"', "`${1}`"$Ref`""
+    $wf = $wf -replace '(model:\r?\n\s+description:[^\r\n]+\r?\n\s+default:\s*)[^\r\n]+', "`${1}$Model"
     Write-Utf8NoBom -Path $wfPath -Content $wf
   }
 
-  git add AGENT_BRIEF.md personas.json .github/workflows/agent-testers.yml
+  git add results_public.pem AGENT_BRIEF.md personas.json .github/workflows/agent-testers.yml
   $diff = git status --porcelain
   if ($diff) {
     git commit -m "chore: configure Scene Capture ($Ref) brief and 6 Android personas"
@@ -156,7 +228,7 @@ try {
 
   Write-Host ""
   Write-Host "Ready! Trigger a run against Scene Capture ($Ref) with:" -ForegroundColor Green
-  Write-Host "  gh workflow run agent-testers.yml -f source_repo=AdriP-maker/Scene_Capture -f ref=$Ref -f app_dir=. -f app_id=io.scenecapture.app.foss -f android_build=`"./gradlew :app:assembleFossDebug`" -f apk_path=`"app/build/outputs/apk/foss/debug/app-foss-debug.apk`" -f android_personas=mateo_es_r100,elena_es_200pct,marcus_en_noperm,sofia_es_vintage,kenji_en_landscape,amina_ar_rtl -f ios_personas=none"
+  Write-Host "  gh workflow run agent-testers.yml -f source_repo=AdriP-maker/Scene_Capture -f ref=$Ref -f model=$Model -f app_dir=. -f app_id=io.scenecapture.app.foss -f android_build=`"./gradlew :app:assembleFossDebug`" -f apk_path=`"app/build/outputs/apk/foss/debug/app-foss-debug.apk`" -f android_personas=mateo_es_r100,elena_es_200pct,marcus_en_noperm,sofia_es_vintage,kenji_en_landscape,amina_ar_rtl -f ios_personas=none"
 } finally {
   Pop-Location
 }
