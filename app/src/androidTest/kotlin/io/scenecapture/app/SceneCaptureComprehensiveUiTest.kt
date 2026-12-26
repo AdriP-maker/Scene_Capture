@@ -1,0 +1,228 @@
+package io.scenecapture.app
+
+import android.Manifest
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.core.content.ContextCompat
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class SceneCaptureComprehensiveUiTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<MainActivity>()
+
+    private fun str(id: Int): String = composeRule.activity.getString(id)
+
+    private fun meterTabLabel(): String {
+        val id = if (composeRule.activity.resources.configuration.fontScale >= 1.35f) {
+            R.string.nav_meter_short
+        } else {
+            R.string.nav_meter
+        }
+        return composeRule.activity.getString(id)
+    }
+
+    @Test
+    fun visorControlsDrawerOrientationGuidesAndMasks() {
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithTag("visor_controls_header")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("visor_controls_header").performClick()
+        composeRule.waitUntil(timeoutMillis = 8_000) {
+            composeRule.onAllNodesWithTag("visor_aperture_slider")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText(str(R.string.frame_orient_portrait)).performScrollTo().performClick()
+        composeRule.onNodeWithText(str(R.string.frame_orient_auto)).performScrollTo().performClick()
+        composeRule.onNodeWithText(str(R.string.frame_orient_landscape)).performScrollTo().performClick()
+
+        composeRule.onNodeWithText(str(R.string.guide_golden)).performScrollTo().performClick()
+        composeRule.onNodeWithText(str(R.string.guide_thirds)).performScrollTo().performClick()
+
+        composeRule.onNodeWithText("2.39:1").performScrollTo().performClick()
+        composeRule.onNodeWithText(str(R.string.aspect_native)).performScrollTo().performClick()
+
+        composeRule.onNodeWithText(str(R.string.visor_safe_zones)).performScrollTo().performClick()
+        composeRule.onNodeWithText(str(R.string.visor_safe_zones)).performScrollTo().performClick()
+
+        composeRule.onNodeWithTag("visor_controls_header").performClick()
+        composeRule.onNodeWithText("Canon EOS R100", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun opticsVariableApertureZoomAndDiffractionWarning() {
+        composeRule.onNodeWithText(str(R.string.nav_optics)).performClick()
+        composeRule.waitUntil(timeoutMillis = 8_000) {
+            composeRule.onAllNodesWithTag("optics_focal_slider")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // 18 mm -> 45 mm en RF-S 18-45mm F4.5-6.3 debe ajustar la apertura mínima disponible a f/6.3
+        composeRule.onNodeWithTag("optics_focal_slider")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(45f) }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("f/6.3", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("f/6.3", substring = true).performScrollTo().assertIsDisplayed()
+
+        // Cerrar a f/32 dispara el aviso de difracción (disco de Airy > CoC)
+        composeRule.onNodeWithTag("optics_aperture_slider")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(32f) }
+        val diffPrefix = composeRule.activity.getString(R.string.optics_diffraction_warn, 0f, 0f)
+            .substringBefore("(")
+            .trim()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(diffPrefix, substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(diffPrefix, substring = true).performScrollTo().assertIsDisplayed()
+
+        // Restaura valores base para mantener pruebas deterministas
+        composeRule.onNodeWithTag("optics_focal_slider")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(18f) }
+        composeRule.onNodeWithTag("optics_aperture_slider")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(4.5f) }
+    }
+
+    @Test
+    fun exposureMeterPermissionHonestyAndManualSolverModes() {
+        composeRule.onNodeWithText(meterTabLabel()).performClick()
+        composeRule.waitUntil(timeoutMillis = 8_000) {
+            composeRule.onAllNodesWithText(str(R.string.meter_title))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val hasCamPerm = ContextCompat.checkSelfPermission(
+            composeRule.activity,
+            Manifest.permission.CAMERA,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!hasCamPerm) {
+            composeRule.onNodeWithText(str(R.string.meter_sensor_paused_no_perm))
+                .performScrollTo()
+                .assertIsDisplayed()
+            composeRule.onNodeWithText(str(R.string.action_grant_camera))
+                .performScrollTo()
+                .assertIsDisplayed()
+        }
+
+        composeRule.onNodeWithText(str(R.string.meter_manual_source)).performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("meter_manual_ev_slider")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("meter_manual_ev_slider")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(15f) }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("EV100: 15.00")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("EV100: 15.00").performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithText("Av").performScrollTo().performClick()
+        composeRule.onNodeWithText("Tv").performScrollTo().performClick()
+        composeRule.onNodeWithText("P").performScrollTo().performClick()
+    }
+
+    @Test
+    fun gearCameraOverrideAdapterAndKitActivationCrud() {
+        composeRule.onNodeWithText(str(R.string.nav_gear)).performClick()
+
+        // Camera Override
+        composeRule.onNodeWithText(str(R.string.gear_tab_cameras)).performScrollTo().performClick()
+        composeRule.onNodeWithText("+ ${str(R.string.gear_new_camera)}").performScrollTo().performClick()
+        composeRule.onNodeWithText(str(R.string.action_save)).performClick()
+        val camDeleteTag = "entity_delete_user.eos-r100-personal"
+        composeRule.waitUntil(timeoutMillis = 8_000) {
+            composeRule.onAllNodesWithText("EOS R100 (personal)", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag(camDeleteTag).performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 8_000) {
+            composeRule.onAllNodesWithTag(camDeleteTag).fetchSemanticsNodes().isEmpty()
+        }
+
+        // Custom Adapter
+        composeRule.onNodeWithText(str(R.string.gear_tab_adapters)).performScrollTo().performClick()
+        composeRule.onNodeWithText("+ ${str(R.string.gear_new_adapter)}").performScrollTo().performClick()
+        composeRule.onNodeWithText(str(R.string.action_save)).performClick()
+        val adapterDeleteTag = "entity_delete_user.generic-speed-booster-0-71x"
+        composeRule.waitUntil(timeoutMillis = 8_000) {
+            composeRule.onAllNodesWithText("Generic Speed Booster 0.71x", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag(adapterDeleteTag).performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 8_000) {
+            composeRule.onAllNodesWithTag(adapterDeleteTag).fetchSemanticsNodes().isEmpty()
+        }
+
+        // Custom Kit & Activation -> jumps to Visor
+        composeRule.onNodeWithText(str(R.string.gear_tab_kits)).performScrollTo().performClick()
+        composeRule.onNodeWithText("+ ${str(R.string.gear_new_kit)}").performScrollTo().performClick()
+        composeRule.onNodeWithText(str(R.string.action_save)).performClick()
+        val kitId = "user.kit-kit-producci-n"
+        composeRule.waitUntil(timeoutMillis = 8_000) {
+            composeRule.onAllNodesWithText("Kit Producción", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("kit_activate_$kitId").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 8_000) {
+            composeRule.onAllNodesWithTag("visor_controls_header")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Cleanup kit
+        composeRule.onNodeWithText(str(R.string.nav_gear)).performClick()
+        composeRule.onNodeWithText(str(R.string.gear_tab_kits)).performScrollTo().performClick()
+        composeRule.onNodeWithTag("kit_delete_$kitId").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 8_000) {
+            composeRule.onAllNodesWithTag("kit_delete_$kitId").fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test
+    fun portraitAndLandscapeRotationPreservesVisorHud() {
+        try {
+            composeRule.runOnUiThread {
+                composeRule.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            }
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("Canon EOS R100", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("Canon EOS R100", substring = true).assertIsDisplayed()
+            composeRule.onNodeWithTag("visor_controls_header").performClick()
+            composeRule.waitUntil(timeoutMillis = 8_000) {
+                composeRule.onAllNodesWithTag("visor_aperture_slider")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("visor_controls_header").performClick()
+        } finally {
+            composeRule.runOnUiThread {
+                composeRule.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+            composeRule.waitForIdle()
+        }
+    }
+}

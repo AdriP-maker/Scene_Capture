@@ -22,5 +22,5 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Run unit tests (optics, exposure, catalog, thermal, hal)
         run: ./gradlew :core:optics:test :core:exposure:test :core:catalog:test :core:thermal:testDebugUnitTest :camera:hal:testDebugUnitTest --stacktrace
-      - name: Assemble foss & full debug APKs and run Lint
-        run: ./gradlew :app:assembleFossDebug :app:assembleFullDebug :app:lintFossDebug --stacktrace
+      - name: Assemble foss & full debug APKs, androidTest APKs, and run Lint
+        run: ./gradlew :core:data:assembleDebugAndroidTest :app:assembleFossDebug :app:assembleFullDebug :app:assembleFossDebugAndroidTest :app:lintFossDebug --stacktrace

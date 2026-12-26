@@ -40,8 +40,9 @@ data class ImportSummary(
 class UserCatalogStore(
     context: Context,
     private val baseBundle: CatalogBundle,
+    databaseName: String = SceneCaptureSqliteHelper.DATABASE_NAME,
 ) {
-    private val dbHelper = SceneCaptureSqliteHelper(context)
+    private val dbHelper = SceneCaptureSqliteHelper(context, databaseName)
     private val json = CatalogJson.instance
 
     private val _repository = MutableStateFlow(buildRepository())
@@ -75,6 +76,10 @@ class UserCatalogStore(
 
     fun reload() {
         _repository.value = buildRepository()
+    }
+
+    fun close() {
+        dbHelper.close()
     }
 
     private fun buildRepository(): CatalogRepository {

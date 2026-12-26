@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -435,6 +436,7 @@ fun LiveFramingScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .testTag("visor_controls_header")
                         .clickable { controlsExpanded = !controlsExpanded },
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
@@ -505,6 +507,7 @@ fun LiveFramingScreen(
                                 value = focalMm.toFloat(),
                                 onValueChange = { onFocalChange(it.toDouble()) },
                                 valueRange = entry.lens.focalLengthMm.min.toFloat()..entry.lens.focalLengthMm.max.toFloat(),
+                                modifier = Modifier.testTag("visor_focal_slider"),
                             )
                         }
                         Text(
@@ -515,6 +518,7 @@ fun LiveFramingScreen(
                             value = aperture.toFloat().coerceIn(minF.toFloat(), maxF.toFloat()),
                             onValueChange = { onApertureChange(it.toDouble()) },
                             valueRange = minF.toFloat()..maxF.toFloat(),
+                            modifier = Modifier.testTag("visor_aperture_slider"),
                         )
                         Text(
                             "Enfoque: ${formatMeters(focusDistanceM)}",
@@ -524,6 +528,7 @@ fun LiveFramingScreen(
                             value = focusDistanceM.toFloat().coerceIn(entry.lens.minFocusDistanceM.toFloat(), 20f),
                             onValueChange = { onFocusDistanceChange(it.toDouble()) },
                             valueRange = entry.lens.minFocusDistanceM.toFloat()..20f,
+                            modifier = Modifier.testTag("visor_focus_slider"),
                         )
 
                         // Orientación del encuadre simulado (cuerpo horizontal/vertical/auto)

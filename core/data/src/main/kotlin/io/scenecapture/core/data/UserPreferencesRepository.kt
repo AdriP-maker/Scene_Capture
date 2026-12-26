@@ -50,8 +50,10 @@ data class UserPreferences(
 )
 
 /** Preferencias persistentes de campo gestionadas con Jetpack DataStore. */
-class UserPreferencesRepository(context: Context) {
-    private val dataStore = context.applicationContext.sceneCapturePrefs
+class UserPreferencesRepository(
+    private val dataStore: DataStore<Preferences>,
+) {
+    constructor(context: Context) : this(context.applicationContext.sceneCapturePrefs)
 
     val preferences: Flow<UserPreferences> = dataStore.data.map { p ->
         UserPreferences(

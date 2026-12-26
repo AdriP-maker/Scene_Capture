@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -203,6 +204,7 @@ fun CalculatorScreen(
                         value = focalMm.toFloat(),
                         onValueChange = { onFocalChange(it.toDouble()) },
                         valueRange = lens.focalLengthMm.min.toFloat()..lens.focalLengthMm.max.toFloat(),
+                        modifier = Modifier.testTag("optics_focal_slider"),
                     )
                 } else {
                     Text("Focal fija: ${fmt(focalMm, 0)} mm (eq. 35 mm: ${fmt(eqFocal35, 1)} mm)")
@@ -216,6 +218,7 @@ fun CalculatorScreen(
                     value = effectiveSelectedF.toFloat(),
                     onValueChange = { onApertureChange(it.toDouble()) },
                     valueRange = minAvailableF.toFloat()..maxAvailableF.toFloat(),
+                    modifier = Modifier.testTag("optics_aperture_slider"),
                 )
 
                 Text("Distancia de enfoque: ${formatMeters(focusDistanceM)}")
@@ -223,6 +226,7 @@ fun CalculatorScreen(
                     value = focusDistanceM.toFloat().coerceIn(lens.minFocusDistanceM.toFloat(), 20f),
                     onValueChange = { onFocusDistanceChange(it.toDouble()) },
                     valueRange = lens.minFocusDistanceM.toFloat()..20f,
+                    modifier = Modifier.testTag("optics_focus_slider"),
                 )
 
                 Text(stringResource(R.string.optics_bg_distance, backgroundDistanceM))

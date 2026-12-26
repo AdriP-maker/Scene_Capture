@@ -2,13 +2,13 @@ package io.scenecapture.app
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,17 +18,15 @@ class SceneCaptureUiSmokeTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
-    private fun str(id: Int): String =
-        InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+    private fun str(id: Int): String = composeRule.activity.getString(id)
 
     private fun meterTabLabel(): String {
-        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        val id = if (ctx.resources.configuration.fontScale >= 1.35f) {
+        val id = if (composeRule.activity.resources.configuration.fontScale >= 1.35f) {
             R.string.nav_meter_short
         } else {
             R.string.nav_meter
         }
-        return ctx.getString(id)
+        return composeRule.activity.getString(id)
     }
 
     @Test
@@ -59,7 +57,7 @@ class SceneCaptureUiSmokeTest {
 
     @Test
     fun customLensCrudCreatesAndDeletesLocalLens() {
-        val deleteLabel = str(R.string.action_delete)
+        val deleteTag = "entity_delete_user.vintage-helios-44-2-58mm-f-2"
         composeRule.onNodeWithText(str(R.string.nav_gear)).performClick()
         composeRule.onNodeWithText(str(R.string.gear_tab_lenses)).performScrollTo().performClick()
 
@@ -72,11 +70,10 @@ class SceneCaptureUiSmokeTest {
         }
         composeRule.onNodeWithText("Helios 44-2", substring = true).performScrollTo().assertIsDisplayed()
 
-        // Elimina el lente local recién creado
-        val beforeCount = composeRule.onAllNodesWithText(deleteLabel).fetchSemanticsNodes().size
-        composeRule.onAllNodesWithText(deleteLabel).onFirst().performScrollTo().performClick()
+        // Elimina el lente local recién creado de forma determinista
+        composeRule.onNodeWithTag(deleteTag).performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
-            composeRule.onAllNodesWithText(deleteLabel).fetchSemanticsNodes().size < beforeCount ||
+            composeRule.onAllNodesWithTag(deleteTag).fetchSemanticsNodes().isEmpty() &&
                 composeRule.onAllNodesWithText("Helios 44-2", substring = true)
                     .fetchSemanticsNodes().isEmpty()
         }

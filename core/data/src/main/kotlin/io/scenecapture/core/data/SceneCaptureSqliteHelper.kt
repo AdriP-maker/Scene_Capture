@@ -8,9 +8,12 @@ import android.database.sqlite.SQLiteOpenHelper
  * Base SQLite local en modo WAL (sin KSP/annotation processors en Fase 1).
  * Almacena entidades `user.*` (parches RFC 7396 o definiciones completas) y kits.
  */
-class SceneCaptureSqliteHelper(context: Context) : SQLiteOpenHelper(
+class SceneCaptureSqliteHelper(
+    context: Context,
+    databaseName: String = DATABASE_NAME,
+) : SQLiteOpenHelper(
     context.applicationContext,
-    DATABASE_NAME,
+    databaseName,
     null,
     DATABASE_VERSION,
 ) {

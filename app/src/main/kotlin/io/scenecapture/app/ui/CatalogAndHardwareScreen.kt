@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -177,6 +178,7 @@ fun CatalogAndHardwareScreen(
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(
+                                    modifier = Modifier.testTag("kit_activate_${kit.id}"),
                                     onClick = {
                                         onActivateKit(
                                             kit.camera,
@@ -187,7 +189,10 @@ fun CatalogAndHardwareScreen(
                                 ) {
                                     Text(stringResource(R.string.action_activate))
                                 }
-                                TextButton(onClick = { catalogStore.deleteKit(kit.id) }) {
+                                TextButton(
+                                    modifier = Modifier.testTag("kit_delete_${kit.id}"),
+                                    onClick = { catalogStore.deleteKit(kit.id) },
+                                ) {
                                     Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
                                 }
                             }
@@ -203,6 +208,7 @@ fun CatalogAndHardwareScreen(
                 repository.cameras.forEach { cam ->
                     val isUser = cam.id.startsWith("user.")
                     EntityCard(
+                        entityId = cam.id,
                         title = "${cam.brand} ${cam.model}",
                         subtitle = "${cam.sensor.format} · ${cam.sensor.widthMm}×${cam.sensor.heightMm} mm · ${cam.mount}",
                         isUser = isUser,
@@ -221,6 +227,7 @@ fun CatalogAndHardwareScreen(
                     val fMax = lens.maxAperture.maxFNumberAt(lens.focalLengthMm.max)
                     val fLabel = if (fMin == fMax) "f/${fmt(fMin, 1)}" else "f/${fmt(fMin, 1)}–${fmt(fMax, 1)}"
                     EntityCard(
+                        entityId = lens.id,
                         title = "${lens.brand} ${lens.model}",
                         subtitle = "${fmt(lens.focalLengthMm.min, 0)}–${fmt(lens.focalLengthMm.max, 0)} mm · $fLabel · ${lens.mounts.joinToString()}",
                         isUser = isUser,
@@ -236,6 +243,7 @@ fun CatalogAndHardwareScreen(
                 repository.adapters.forEach { ad ->
                     val isUser = ad.id.startsWith("user.")
                     EntityCard(
+                        entityId = ad.id,
                         title = "${ad.brand} ${ad.model}",
                         subtitle = "${ad.lensMount} → ${ad.bodyMount} · ${fmt(ad.opticalFactor, 2)}×",
                         isUser = isUser,
@@ -304,6 +312,7 @@ fun CatalogAndHardwareScreen(
 
 @Composable
 private fun EntityCard(
+    entityId: String,
     title: String,
     subtitle: String,
     isUser: Boolean,
@@ -327,7 +336,10 @@ private fun EntityCard(
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (onDelete != null) {
-                TextButton(onClick = onDelete) {
+                TextButton(
+                    modifier = Modifier.testTag("entity_delete_$entityId"),
+                    onClick = onDelete,
+                ) {
                     Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
                 }
             }

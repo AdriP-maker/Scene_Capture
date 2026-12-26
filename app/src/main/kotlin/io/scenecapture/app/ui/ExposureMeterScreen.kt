@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -168,6 +169,7 @@ fun ExposureMeterScreen(
                             manualEv100 = it.toDouble()
                         },
                         valueRange = -2f..18f,
+                        modifier = Modifier.testTag("meter_manual_ev_slider"),
                     )
                 } else if (useLiveEv && thermalBudget.pauseCamera) {
                     Text(
@@ -182,6 +184,7 @@ fun ExposureMeterScreen(
                             manualEv100 = it.toDouble()
                         },
                         valueRange = -2f..18f,
+                        modifier = Modifier.testTag("meter_manual_ev_slider"),
                     )
                 } else if (useLiveEv) {
                     Text(
@@ -201,6 +204,7 @@ fun ExposureMeterScreen(
                             manualEv100 = it.toDouble()
                         },
                         valueRange = -2f..18f,
+                        modifier = Modifier.testTag("meter_manual_ev_slider"),
                     )
                 }
 

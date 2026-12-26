@@ -3,6 +3,13 @@ name: Android UI Tests
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
+    paths:
+      - "app/**"
+      - "camera/**"
+      - "core/**"
+      - ".github/workflows/android-ui-tests.yml"
     tags:
       - "v*"
   pull_request:
@@ -30,13 +37,13 @@ jobs:
           "$SDK_MANAGER" "platforms;android-36" "build-tools;36.0.0" > /dev/null
       - uses: gradle/actions/setup-gradle@v4
       - name: Pre-assemble app and instrumentation test APKs
-        run: ./gradlew :app:assembleFossDebug :app:assembleFossDebugAndroidTest --no-daemon --stacktrace
+        run: ./gradlew :core:data:assembleDebugAndroidTest :app:assembleFossDebug :app:assembleFossDebugAndroidTest --no-daemon --stacktrace
       - name: Enable KVM permissions
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Run Compose UI tests on emulator (100% and 200% font scale)
+      - name: Run persistence & multi-persona Compose UI tests on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -47,18 +54,36 @@ jobs:
           emulator-boot-timeout: 300
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           script: |
-            ./gradlew :app:connectedFossDebugAndroidTest --no-daemon --stacktrace
+            set -eo pipefail
+            # Pass 1: :core:data persistence + :app full UI suite (en-US, 100% font, CAMERA denied)
+            ./gradlew :core:data:connectedDebugAndroidTest :app:connectedFossDebugAndroidTest --no-daemon --stacktrace
+
+            # Reinstall app + test APK for persona passes
             ./gradlew :app:installFossDebug :app:installFossDebugAndroidTest --no-daemon
+
+            # Pass 2: Persona elena_es_200pct + mateo_es_r100 (es-ES, 200% font, CAMERA granted)
+            adb shell pm grant io.scenecapture.app.foss android.permission.CAMERA
+            adb shell cmd locale set-app-locales io.scenecapture.app.foss --locales es-ES
             adb shell settings put system font_scale 2.0
-            adb shell am instrument -w -r -e class io.scenecapture.app.SceneCaptureUiSmokeTest io.scenecapture.app.foss.test/androidx.test.runner.AndroidJUnitRunner | tee font200-instrument.log
+            adb shell am instrument -w -r io.scenecapture.app.foss.test/androidx.test.runner.AndroidJUnitRunner | tee persona-es-200pct.log
+            grep -E "OK \([0-9]+ tests?\)" persona-es-200pct.log
+
+            # Pass 3: Persona amina_ar_rtl (ar-SA RTL layout mirroring, 100% font)
             adb shell settings put system font_scale 1.0
-            grep -E "OK \([0-9]+ tests?\)" font200-instrument.log
-      - name: Upload test reports and 200% font log
+            adb shell cmd locale set-app-locales io.scenecapture.app.foss --locales ar-SA
+            adb shell am instrument -w -r io.scenecapture.app.foss.test/androidx.test.runner.AndroidJUnitRunner | tee persona-ar-rtl.log
+            grep -E "OK \([0-9]+ tests?\)" persona-ar-rtl.log
+
+            # Reset emulator state
+            adb shell cmd locale set-app-locales io.scenecapture.app.foss --locales ""
+      - name: Upload test reports and persona logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: android-ui-test-results
           path: |
+            core/data/build/reports/androidTests/connected/
             app/build/reports/androidTests/connected/
-            font200-instrument.log
+            persona-es-200pct.log
+            persona-ar-rtl.log
           if-no-files-found: ignore
