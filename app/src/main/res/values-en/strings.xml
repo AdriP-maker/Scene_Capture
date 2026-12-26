@@ -146,4 +146,24 @@
     <string name="visor_frame_bottom">Bottom-heavy</string>
     <string name="visor_frame_uniform">Uniform</string>
     <string name="visor_scene_summary">%1$s · %2$s · %3$s · Clip %4$.0f%%</string>
+
+    <string name="optics_adapter_banner">Adapter: %1$s %2$s (%3$s×)</string>
+    <string name="optics_focal_label">Focal: %1$s mm (35 mm eq.: %2$s mm)</string>
+    <string name="optics_prime_focal_label">Prime focal: %1$s mm (35 mm eq.: %2$s mm)</string>
+    <string name="optics_aperture_label">Aperture: f/%1$s (max\u00A0f/%2$s · DoF\u00A0eq.:\u00A0f/%3$s)</string>
+    <string name="optics_focus_distance_label">Focus distance: %1$s</string>
+    <string name="optics_subject_height_label">Subject height: %1$s m · Fills %2$s%% of vertical frame</string>
+    <string name="optics_est_distance">Estimated distance</string>
+    <string name="visor_hud_sug">Rec.</string>
+    <string name="visor_focal_label">Focal: %1$s\u00A0mm</string>
+    <string name="visor_aperture_label">Aperture: f/%1$s (max\u00A0f/%2$s)</string>
+    <string name="visor_focus_label">Focus: %1$s</string>
+    <string name="meter_manual_ev_label">Manual EV100: %1$s</string>
+    <string name="meter_target_iso_label">Target ISO: %1$d</string>
+    <string name="meter_target_shutter_label">Target shutter: %1$s</string>
+    <string name="gear_lenses_list">Lenses: %1$s</string>
+    <string name="gear_hw_physical_focal">Physical focal</string>
+    <string name="gear_hw_standard">Standard</string>
+    <string name="gear_field_max_f">Max f/</string>
+    <string name="gear_field_optical_factor">Optical factor</string>
 </resources>

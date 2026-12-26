@@ -7,7 +7,7 @@
 param(
   [string]$RepoName = "scene-capture-agent-testers",
   [string]$TargetDir = "",
-  [string]$Ref = "v0.3.0",
+  [string]$Ref = "v0.3.1",
   [string]$Model = "gemini:gemini-3.5-flash-lite"
 )
 
@@ -232,6 +232,7 @@ try {
     if ($wf -notmatch '-camera-back emulated') {
       $wf = $wf -replace '(\s+disable-animations:\s*true\r?\n)(\s+emulator-options:\s*)([^\r\n]+)', "`${1}          emulator-boot-timeout: 300`n`${2}-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -dns-server 127.0.0.1"
     }
+    $wf = $wf -replace '(android:\r?\n\s+needs:\s*\[plan,\s*build-android\][\s\S]*?strategy:\r?\n\s+fail-fast:\s*false\r?\n\s+max-parallel:\s*)10', '${1}1'
     Write-Utf8NoBom -Path $wfPath -Content $wf
   }
 

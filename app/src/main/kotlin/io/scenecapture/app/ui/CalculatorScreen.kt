@@ -175,7 +175,7 @@ fun CalculatorScreen(
             InfoBanner("Modo recorte automático sugerido: $activeCropLabel (${selectedEntry.lens.coverage})")
         }
         selectedEntry.adapter?.let { ad ->
-            InfoBanner("Adaptador: ${ad.brand} ${ad.model} (${fmt(ad.opticalFactor, 2)}×)")
+            InfoBanner(stringResource(R.string.optics_adapter_banner, ad.brand, ad.model, fmt(ad.opticalFactor, 2)))
         }
 
         // Selector de criterio CoC
@@ -199,7 +199,7 @@ fun CalculatorScreen(
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val lens = selectedEntry.lens
                 if (lens.focalLengthMm.min < lens.focalLengthMm.max) {
-                    Text("Focal: ${fmt(focalMm, 0)} mm (eq. 35 mm: ${fmt(eqFocal35, 1)} mm)")
+                    Text(stringResource(R.string.optics_focal_label, fmt(focalMm, 0), fmt(eqFocal35, 1)))
                     Slider(
                         value = focalMm.toFloat(),
                         onValueChange = { onFocalChange(it.toDouble()) },
@@ -207,12 +207,16 @@ fun CalculatorScreen(
                         modifier = Modifier.edgeSafeSlider().testTag("optics_focal_slider"),
                     )
                 } else {
-                    Text("Focal fija: ${fmt(focalMm, 0)} mm (eq. 35 mm: ${fmt(eqFocal35, 1)} mm)")
+                    Text(stringResource(R.string.optics_prime_focal_label, fmt(focalMm, 0), fmt(eqFocal35, 1)))
                 }
 
                 Text(
-                    "Apertura: f/${fmt(effectiveSelectedF, 1)} " +
-                        "(máx.\u00A0f/${fmt(minAvailableF, 1)} · eq.\u00A0DoF:\u00A0f/${fmt(eqDofF, 1)})"
+                    stringResource(
+                        R.string.optics_aperture_label,
+                        fmt(effectiveSelectedF, 1),
+                        fmt(minAvailableF, 1),
+                        fmt(eqDofF, 1),
+                    )
                 )
                 Slider(
                     value = effectiveSelectedF.toFloat(),
@@ -221,7 +225,7 @@ fun CalculatorScreen(
                     modifier = Modifier.edgeSafeSlider().testTag("optics_aperture_slider"),
                 )
 
-                Text("Distancia de enfoque: ${formatMeters(focusDistanceM)}")
+                Text(stringResource(R.string.optics_focus_distance_label, ltrIsolate(formatMeters(focusDistanceM))))
                 Slider(
                     value = focusDistanceM.toFloat().coerceIn(lens.minFocusDistanceM.toFloat(), 20f),
                     onValueChange = { onFocusDistanceChange(it.toDouble()) },
@@ -278,14 +282,20 @@ fun CalculatorScreen(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                 )
-                Text("Altura real: ${fmt(subjectHeightM, 2)} m · Ocupa ${fmt(frameFillRatio * 100.0, 0)} % del encuadre vertical")
+                Text(
+                    stringResource(
+                        R.string.optics_subject_height_label,
+                        fmt(subjectHeightM, 2),
+                        fmt(frameFillRatio * 100.0, 0),
+                    )
+                )
                 Slider(
                     value = frameFillRatio.toFloat(),
                     onValueChange = { frameFillRatio = it.toDouble() },
                     valueRange = 0.2f..0.95f,
                     modifier = Modifier.edgeSafeSlider(),
                 )
-                MetricRow("Distancia estimada", formatMeters(estDistanceM))
+                MetricRow(stringResource(R.string.optics_est_distance), formatMeters(estDistanceM))
             }
         }
 
@@ -387,6 +397,6 @@ private fun MetricRow(label: String, value: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f).padding(end = 12.dp),
         )
-        Text(value, fontWeight = FontWeight.Medium, softWrap = false)
+        Text(ltrIsolate(value), fontWeight = FontWeight.Medium, softWrap = false)
     }
 }

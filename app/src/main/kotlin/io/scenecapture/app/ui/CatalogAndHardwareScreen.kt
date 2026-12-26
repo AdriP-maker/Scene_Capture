@@ -172,7 +172,7 @@ fun CatalogAndHardwareScreen(
                             Text(kit.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Text("Cuerpo: ${kit.camera}", style = MaterialTheme.typography.bodySmall)
                             Text(
-                                "Lentes: ${kit.lenses.joinToString(", ")}",
+                                stringResource(R.string.gear_lenses_list, kit.lenses.joinToString(", ")),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -442,7 +442,7 @@ private fun PhysicalLensDetailCard(lens: PhysicalLensInfo) {
             )
             Text(idText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(2.dp))
-            HwLine("Focal física", "${fmt(lens.primaryFocalMm.toDouble(), 2)} mm")
+            HwLine(stringResource(R.string.gear_hw_physical_focal), "${fmt(lens.primaryFocalMm.toDouble(), 2)} mm")
             HwLine("Sensor activo", "${fmt(lens.activeSensorWidthMm.toDouble(), 2)} × ${fmt(lens.activeSensorHeightMm.toDouble(), 2)} mm")
             HwLine("FOV (H × V)", "${fmt(lens.hfovDeg, 1)}° × ${fmt(lens.vfovDeg, 1)}°")
             HwLine("Calibración foco", lens.focusCalibration.labelEs)
@@ -453,7 +453,7 @@ private fun PhysicalLensDetailCard(lens: PhysicalLensInfo) {
                     if (lens.supportsManualSensor) add("MANUAL_SENSOR")
                     if (lens.supportsRaw) add("RAW")
                     if (lens.supportsDepthOutput) add("DEPTH_OUTPUT")
-                }.joinToString(" · ").ifEmpty { "Estándar" },
+                }.joinToString(" · ").ifEmpty { stringResource(R.string.gear_hw_standard) },
             )
         }
     }
@@ -577,7 +577,7 @@ private fun NewLensDialog(
                     OutlinedTextField(value = focalMax, onValueChange = { focalMax = it }, label = { Text("f max") }, modifier = Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(value = maxF, onValueChange = { maxF = it }, label = { Text("f/ máx") }, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = maxF, onValueChange = { maxF = it }, label = { Text(stringResource(R.string.gear_field_max_f)) }, modifier = Modifier.weight(1f))
                     OutlinedTextField(value = minFocus, onValueChange = { minFocus = it }, label = { Text("MFD (m)") }, modifier = Modifier.weight(1f))
                 }
             }
@@ -637,7 +637,7 @@ private fun NewAdapterDialog(
                 OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("Modelo") })
                 OutlinedTextField(value = lensMount, onValueChange = { lensMount = it }, label = { Text("Montura lente") })
                 OutlinedTextField(value = bodyMount, onValueChange = { bodyMount = it }, label = { Text("Montura cuerpo") })
-                OutlinedTextField(value = factor, onValueChange = { factor = it }, label = { Text("Factor óptico") })
+                OutlinedTextField(value = factor, onValueChange = { factor = it }, label = { Text(stringResource(R.string.gear_field_optical_factor)) })
             }
         },
         confirmButton = {

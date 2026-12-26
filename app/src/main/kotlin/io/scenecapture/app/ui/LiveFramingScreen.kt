@@ -280,7 +280,12 @@ fun LiveFramingScreen(
     BoxWithConstraints(modifier = modifier.fillMaxSize().background(Color(0xFF0B0D10))) {
         val containerAspect = maxWidth / maxHeight.coerceAtLeast(1.dp)
         val matchHeightFirst = containerAspect > uprightAspect
-        val hudMaxHeight = if (controlsExpanded) maxHeight * 0.62f else maxHeight * 0.44f
+        val largeFont = configuration.fontScale >= 1.5f
+        val hudMaxHeight = when {
+            controlsExpanded -> maxHeight * 0.66f
+            largeFont -> maxHeight * 0.54f
+            else -> maxHeight * 0.44f
+        }
 
         // 1. Viewport óptico con relación de aspecto real 1:1 (sin estiramiento) + overlay alineado
         Box(
@@ -483,7 +488,7 @@ fun LiveFramingScreen(
                     else -> Color(0xFF9AA5B4)
                 }
                 StatusPill(
-                    text = "☀ ${fmt(solarPos.elevationDeg, 0)}° · ${fmt(solarPos.azimuthDeg, 0)}°\u00A0${solarPos.compass8} · $solarPhaseLabel",
+                    text = "☀ ${ltrIsolate("${fmt(solarPos.elevationDeg, 0)}° · ${fmt(solarPos.azimuthDeg, 0)}°\u00A0${solarPos.compass8}")} · $solarPhaseLabel",
                     bg = Color(0xCC111317),
                     fg = solarFg,
                 )
@@ -512,7 +517,7 @@ fun LiveFramingScreen(
             if (hasCameraPermission && !thermalBudget.pauseCamera && levelReading.available && levelReading.isLevel) {
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     StatusPill(
-                        text = "${stringResource(R.string.visor_level_ok)} ${fmt(levelReading.rollDeg.toDouble(), 1)}°",
+                        text = "${stringResource(R.string.visor_level_ok)} ${ltrIsolate("${fmt(levelReading.rollDeg.toDouble(), 1)}°")}",
                         bg = Color(0xCC103A1B),
                         fg = Color(0xFF81C784),
                     )
@@ -611,7 +616,7 @@ fun LiveFramingScreen(
                     HudMetric("EV100", liveMeta?.ev100?.let { fmt(it, 1) } ?: "—")
                     if (quickRec != null) {
                         val shutterNbsp = quickRec.shutterLabel.replace(" ", "\u00A0")
-                        HudMetric("Sug.", "$shutterNbsp\u00A0·\u00A0ISO\u00A0${quickRec.iso}")
+                        HudMetric(stringResource(R.string.visor_hud_sug), "$shutterNbsp\u00A0·\u00A0ISO\u00A0${quickRec.iso}")
                     }
                 }
 
@@ -632,7 +637,7 @@ fun LiveFramingScreen(
                         Spacer(Modifier.height(2.dp))
                         if (entry.lens.focalLengthMm.min < entry.lens.focalLengthMm.max) {
                             Text(
-                                "Focal: ${fmt(focalMm, 0)}\u00A0mm",
+                                stringResource(R.string.visor_focal_label, fmt(focalMm, 0)),
                                 style = MaterialTheme.typography.labelSmall,
                             )
                             Slider(
@@ -643,7 +648,7 @@ fun LiveFramingScreen(
                             )
                         }
                         Text(
-                            "Apertura: f/${fmt(aperture, 1)} (máx.\u00A0f/${fmt(minF, 1)})",
+                            stringResource(R.string.visor_aperture_label, fmt(aperture, 1), fmt(minF, 1)),
                             style = MaterialTheme.typography.labelSmall,
                         )
                         Slider(
@@ -653,7 +658,7 @@ fun LiveFramingScreen(
                             modifier = Modifier.edgeSafeSlider().testTag("visor_aperture_slider"),
                         )
                         Text(
-                            "Enfoque: ${formatMeters(focusDistanceM)}",
+                            stringResource(R.string.visor_focus_label, ltrIsolate(formatMeters(focusDistanceM))),
                             style = MaterialTheme.typography.labelSmall,
                         )
                         Slider(
@@ -1014,7 +1019,7 @@ private fun HudMetric(label: String, value: String) {
             softWrap = false,
         )
         Text(
-            value,
+            ltrIsolate(value),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = Color.White,

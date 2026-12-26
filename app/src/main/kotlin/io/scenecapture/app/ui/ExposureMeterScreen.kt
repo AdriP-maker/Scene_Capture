@@ -351,7 +351,7 @@ fun ExposureMeterScreen(
                         )
                     } else {
                         Text(
-                            "EV100 manual: ${fmt(manualEv100, 1)}",
+                            stringResource(R.string.meter_manual_ev_label, fmt(manualEv100, 1)),
                             style = MaterialTheme.typography.bodySmall,
                         )
                         Slider(
@@ -415,7 +415,7 @@ fun ExposureMeterScreen(
             }
 
             if (mode == MeterTabMode.APERTURE_PRIORITY) {
-                Text("ISO objetivo: $referenceIso")
+                Text(stringResource(R.string.meter_target_iso_label, referenceIso))
                 Slider(
                     value = targetIsoIndex.toFloat(),
                     onValueChange = { targetIsoIndex = it.toInt() },
@@ -427,7 +427,7 @@ fun ExposureMeterScreen(
             if (mode == MeterTabMode.SHUTTER_PRIORITY) {
                 val s = shutterOptions[targetShutterIndex]
                 val lbl = if (s >= 0.4) "${fmt(s, 1)} s" else "1/${Math.round(1.0 / s)} s"
-                Text("Velocidad objetivo: $lbl")
+                Text(stringResource(R.string.meter_target_shutter_label, ltrIsolate(lbl)))
                 Slider(
                     value = targetShutterIndex.toFloat(),
                     onValueChange = { targetShutterIndex = it.toInt() },
