@@ -7,10 +7,31 @@
 param(
   [string]$RepoName = "scene-capture-agent-testers",
   [string]$TargetDir = "",
-  [string]$Ref = "v0.1.2"
+  [string]$Ref = "v0.2.0"
 )
 
 $ErrorActionPreference = "Stop"
+
+function Write-Utf8NoBom {
+  param(
+    [string]$Path,
+    [string]$Content
+  )
+  $normalized = $Content -replace "`r`n", "`n"
+  [System.IO.File]::WriteAllText($Path, $normalized, (New-Object System.Text.UTF8Encoding($false)))
+}
+
+function Invoke-NativeQuiet {
+  param([scriptblock]$Command)
+  $prev = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    & $Command 2>$null | Out-Null
+    return ($LASTEXITCODE -eq 0)
+  } finally {
+    $ErrorActionPreference = $prev
+  }
+}
 
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw "Install GitHub CLI: winget install --id GitHub.cli" }
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw "Install Git: winget install --id Git.Git" }
@@ -25,17 +46,68 @@ if ([string]::IsNullOrWhiteSpace($TargetDir)) {
 }
 
 if (-not (Test-Path $TargetDir)) {
-  Write-Host "Creating public testers repo '$RepoName' at '$TargetDir'..."
-  gh repo create $RepoName --public --template pierridotite/mobile-agent-testers --clone -- "$TargetDir"
-  if ($LASTEXITCODE -ne 0) { throw "gh repo create failed" }
+  $repoExists = Invoke-NativeQuiet { gh repo view $RepoName }
+  if (-not $repoExists) {
+    Write-Host "Creating public testers repo '$RepoName' from template..."
+    gh repo create $RepoName --public --template pierridotite/mobile-agent-testers
+    if ($LASTEXITCODE -ne 0) { throw "gh repo create failed" }
+  } else {
+    Write-Host "GitHub repo '$RepoName' already exists; cloning to '$TargetDir'..."
+  }
+
+  $cloned = $false
+  for ($attempt = 1; $attempt -le 5; $attempt++) {
+    if (Test-Path $TargetDir) {
+      $cloned = $true
+      break
+    }
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+      gh repo clone $RepoName "$TargetDir"
+      if ($LASTEXITCODE -eq 0 -and (Test-Path $TargetDir)) {
+        $cloned = $true
+        break
+      }
+    } finally {
+      $ErrorActionPreference = $prev
+    }
+    if ($attempt -lt 5) {
+      Write-Host "Waiting for template repo initialization (retry $attempt/5)..."
+      Start-Sleep -Seconds 2
+    }
+  }
+  if (-not $cloned) { throw "gh repo clone failed for '$RepoName'" }
 }
 
 Push-Location $TargetDir
 try {
-  $pubKey = Join-Path $TargetDir "results_public.pem"
+  # Template populates asynchronously; wait briefly for setup.ps1 if missing
+  for ($attempt = 1; $attempt -le 5; $attempt++) {
+    if (Test-Path (Join-Path $TargetDir "setup.ps1")) { break }
+    Write-Host "Waiting for template files (pull attempt $attempt/5)..."
+    Start-Sleep -Seconds 2
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try { git pull --ff-only 2>$null | Out-Null } finally { $ErrorActionPreference = $prev }
+  }
+
+  # Check secret names only (never read secret values or ~/.mobile-agent-testers/)
+  $secretNames = @()
+  $prev = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    $rawSecrets = gh secret list --json name -q ".[].name" 2>$null
+    if ($LASTEXITCODE -eq 0 -and $rawSecrets) {
+      $secretNames = @($rawSecrets | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+    }
+  } finally {
+    $ErrorActionPreference = $prev
+  }
+
   $runSetup = $true
-  if (Test-Path $pubKey) {
-    $ans = Read-Host "results_public.pem already exists. Re-run .\setup.ps1? (y/N)"
+  if ($secretNames -contains "ARTIFACT_PASSPHRASE") {
+    $ans = Read-Host "Secret ARTIFACT_PASSPHRASE already exists. Re-run .\setup.ps1? (y/N)"
     if ($ans -ne "y" -and $ans -ne "Y") { $runSetup = $false }
   }
   if ($runSetup) {
@@ -51,17 +123,17 @@ try {
   $existingPath = Join-Path $TargetDir "personas.json"
   $existing = @()
   if (Test-Path $existingPath) {
-    $existing = @(Get-Content $existingPath -Raw | ConvertFrom-Json)
+    $existing = @(Get-Content $existingPath -Raw -Encoding UTF8 | ConvertFrom-Json)
   }
-  $scPersonas = @(Get-Content (Join-Path $PackDir "personas-android.json") -Raw | ConvertFrom-Json)
+  $scPersonas = @(Get-Content (Join-Path $PackDir "personas-android.json") -Raw -Encoding UTF8 | ConvertFrom-Json)
   $scIds = @($scPersonas | ForEach-Object { $_.id })
   $merged = @($existing | Where-Object { $scIds -notcontains $_.id }) + $scPersonas
-  $merged | ConvertTo-Json -Depth 10 | Set-Content $existingPath -Encoding UTF8
+  Write-Utf8NoBom -Path $existingPath -Content ($merged | ConvertTo-Json -Depth 10)
 
   # Update workflow defaults for Scene Capture
   $wfPath = Join-Path $TargetDir ".github\workflows\agent-testers.yml"
   if (Test-Path $wfPath) {
-    $wf = Get-Content $wfPath -Raw
+    $wf = Get-Content $wfPath -Raw -Encoding UTF8
     $wf = $wf -replace '(android_personas:\r?\n\s+description:[^\r\n]+\r?\n\s+default:\s*)"[^"]*"', '${1}"mateo_es_r100,elena_es_200pct,marcus_en_noperm,sofia_es_vintage,kenji_en_landscape,amina_ar_rtl"'
     $wf = $wf -replace '(ios_personas:\r?\n\s+description:[^\r\n]+\r?\n\s+default:\s*)"[^"]*"', '${1}"none"'
     $wf = $wf -replace '(app_dir:\r?\n\s+description:[^\r\n]+\r?\n\s+default:\s*)[^\r\n]+', '${1}.'
@@ -70,7 +142,7 @@ try {
     $wf = $wf -replace '(apk_path:\r?\n\s+description:[^\r\n]+\r?\n\s+default:\s*)[^\r\n]+', '${1}app/build/outputs/apk/foss/debug/app-foss-debug.apk'
     $wf = $wf -replace '(source_repo:\r?\n\s+description:[^\r\n]+\r?\n\s+default:\s*)"[^"]*"', '${1}"AdriP-maker/Scene_Capture"'
     $wf = $wf -replace '(ref:\r?\n\s+description:[^\r\n]+\r?\n\s+default:\s*)"[^"]*"', "`${1}`"$Ref`""
-    Set-Content $wfPath $wf -Encoding UTF8
+    Write-Utf8NoBom -Path $wfPath -Content $wf
   }
 
   git add AGENT_BRIEF.md personas.json .github/workflows/agent-testers.yml
