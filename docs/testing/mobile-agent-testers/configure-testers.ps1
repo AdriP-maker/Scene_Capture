@@ -194,12 +194,24 @@ try {
   $existingPath = Join-Path $TargetDir "personas.json"
   $existing = @()
   if (Test-Path $existingPath) {
-    $existing = @(Get-Content $existingPath -Raw -Encoding UTF8 | ConvertFrom-Json)
+    $parsedExisting = Get-Content $existingPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    foreach ($item in $parsedExisting) {
+      if ($null -ne $item.PSObject.Properties['value'] -and $null -eq $item.PSObject.Properties['id']) {
+        foreach ($sub in $item.value) { $existing += $sub }
+      } else {
+        $existing += $item
+      }
+    }
   }
-  $scPersonas = @(Get-Content (Join-Path $PackDir "personas-android.json") -Raw -Encoding UTF8 | ConvertFrom-Json)
+  $scPersonas = @()
+  foreach ($item in (Get-Content (Join-Path $PackDir "personas-android.json") -Raw -Encoding UTF8 | ConvertFrom-Json)) {
+    $scPersonas += $item
+  }
   $scIds = @($scPersonas | ForEach-Object { $_.id })
   $merged = @($existing | Where-Object { $scIds -notcontains $_.id }) + $scPersonas
-  Write-Utf8NoBom -Path $existingPath -Content ($merged | ConvertTo-Json -Depth 10)
+  $mergedJson = $merged | ConvertTo-Json -Depth 10
+  if ($merged.Count -eq 1 -and -not $mergedJson.TrimStart().StartsWith("[")) { $mergedJson = "[$mergedJson]" }
+  Write-Utf8NoBom -Path $existingPath -Content $mergedJson
 
   # Update workflow defaults for Scene Capture
   $wfPath = Join-Path $TargetDir ".github\workflows\agent-testers.yml"
@@ -214,6 +226,12 @@ try {
     $wf = $wf -replace '(source_repo:\r?\n\s+description:[^\r\n]+\r?\n\s+default:\s*)"[^"]*"', '${1}"AdriP-maker/Scene_Capture"'
     $wf = $wf -replace '(ref:\r?\n\s+description:[^\r\n]+\r?\n\s+default:\s*)"[^"]*"', "`${1}`"$Ref`""
     $wf = $wf -replace '(model:\r?\n\s+description:[^\r\n]+\r?\n\s+default:\s*)[^\r\n]+', "`${1}$Model"
+    if ($wf -notmatch 'platforms;android-36') {
+      $wf = $wf -replace '(uses:\s*actions/setup-java@v4\r?\n\s+with:\s*\{\s*distribution:\s*temurin,\s*java-version:\s*)"17"(\s*\}\r?\n)(\s*- uses:\s*gradle/actions/setup-gradle@v4)', "`${1}`"21`"`${2}      - name: Accept Android SDK licenses and ensure API 36 is installed`n        run: |`n          SDK_MANAGER=`"`${ANDROID_SDK_ROOT:-`$ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager`"`n          yes | `"`$SDK_MANAGER`" --licenses >/dev/null 2>&1 || true`n          `"`$SDK_MANAGER`" `"platforms;android-36`" `"build-tools;36.0.0`" >/dev/null`n`${3}"
+    }
+    if ($wf -notmatch '-camera-back emulated') {
+      $wf = $wf -replace '(\s+disable-animations:\s*true\r?\n)(\s+emulator-options:\s*)([^\r\n]+)', "`${1}          emulator-boot-timeout: 300`n`${2}-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -dns-server 127.0.0.1"
+    }
     Write-Utf8NoBom -Path $wfPath -Content $wf
   }
 
