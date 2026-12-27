@@ -14,7 +14,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -36,6 +35,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -43,7 +44,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -77,8 +77,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.scenecapture.app.R
+import io.scenecapture.app.ui.components.ApplePillChip
 import io.scenecapture.app.ui.components.LensParameterCapsule
 import io.scenecapture.app.ui.components.TactileLensDial
+import io.scenecapture.app.ui.components.appleSwitchColors
 import io.scenecapture.app.ui.icons.OpticalIcons
 import io.scenecapture.app.ui.theme.OpticalPalette
 import io.scenecapture.camera.hal.Camera2SessionController
@@ -509,8 +511,7 @@ fun LiveFramingScreen(
         if (thermalBudget.pauseCamera) {
             Surface(
                 color = OpticalPalette.GlassHud,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.align(Alignment.Center).padding(24.dp),
             ) {
                 Column(
@@ -522,7 +523,7 @@ fun LiveFramingScreen(
                         stringResource(R.string.visor_thermal_paused),
                         color = MaterialTheme.colorScheme.error,
                     )
-                    Button(onClick = onResumeFromThermal) {
+                    Button(onClick = onResumeFromThermal, shape = CircleShape) {
                         Text(stringResource(R.string.action_resume_camera))
                     }
                 }
@@ -530,8 +531,7 @@ fun LiveFramingScreen(
         } else if (!hasCameraPermission || selectedLensInfo == null) {
             Surface(
                 color = OpticalPalette.GlassHud,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.align(Alignment.Center).padding(24.dp),
             ) {
                 Column(
@@ -545,7 +545,7 @@ fun LiveFramingScreen(
                         style = MaterialTheme.typography.bodySmall,
                     )
                     if (!hasCameraPermission) {
-                        Button(onClick = onRequestPermission) {
+                        Button(onClick = onRequestPermission, shape = CircleShape) {
                             Text(stringResource(R.string.action_grant_camera))
                         }
                     }
@@ -571,12 +571,11 @@ fun LiveFramingScreen(
                 Surface(
                     onClick = { showQuickGearSheet = true },
                     color = OpticalPalette.GlassPill,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+                    shape = CircleShape,
                     modifier = Modifier.weight(1f).testTag("visor_kit_switcher"),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
@@ -592,7 +591,7 @@ fun LiveFramingScreen(
                         Icon(
                             imageVector = OpticalIcons.ChevronDown,
                             contentDescription = null,
-                            tint = OpticalPalette.OpticalAmber,
+                            tint = OpticalPalette.MutedSilver,
                             modifier = Modifier.size(16.dp),
                         )
                     }
@@ -621,12 +620,11 @@ fun LiveFramingScreen(
                 Surface(
                     onClick = onOpenSolarSchedule,
                     color = OpticalPalette.GlassPill,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+                    shape = CircleShape,
                     modifier = Modifier.testTag("visor_solar_pill"),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
@@ -651,7 +649,6 @@ fun LiveFramingScreen(
                     onClick = onOpenQuickGuide,
                     color = OpticalPalette.GlassPill,
                     shape = CircleShape,
-                    border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
                     modifier = Modifier.size(36.dp).testTag("visor_help_btn"),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -712,8 +709,7 @@ fun LiveFramingScreen(
             if (effectiveOverlayMode == ViewfinderOverlayMode.FALSE_COLOR) {
                 Surface(
                     color = OpticalPalette.GlassPill,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.testTag("visor_ire_legend"),
                 ) {
                     Text(
@@ -728,8 +724,7 @@ fun LiveFramingScreen(
             if (effectiveOverlayMode == ViewfinderOverlayMode.BOKEH_PREVIEW) {
                 Surface(
                     color = OpticalPalette.GlassPill,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, OpticalPalette.OpticalAmber.copy(alpha = 0.55f)),
+                    shape = CircleShape,
                     modifier = Modifier.testTag("visor_bokeh_pill"),
                 ) {
                     Text(
@@ -740,7 +735,7 @@ fun LiveFramingScreen(
                         ),
                         color = OpticalPalette.OpticalAmber,
                         style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                     )
                 }
             }
@@ -769,20 +764,20 @@ fun LiveFramingScreen(
             }
         }
 
-        // 4. Consola óptica inferior translúcida (lenguaje claro + 1 dial táctil activo + cápsulas)
+        // 4. Consola óptica inferior translúcida estilo cuna Apple (28 dp, sin borde)
         Surface(
             color = OpticalPalette.GlassHud,
-            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-            border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .heightIn(max = hudMaxHeight),
         ) {
+            // unslop-anything-ignore unvirtualized-list -- bounded enum chips (≤5 items per row) inside compact console drawer
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(top = 12.dp, bottom = 10.dp),
+                    .padding(top = 14.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 // Resumen inmediato en lenguaje humano: Zona nítida + Exposición sugerida
@@ -907,10 +902,10 @@ fun LiveFramingScreen(
                                     SimulatedFrameOrientation.PORTRAIT -> stringResource(R.string.frame_orient_portrait)
                                     SimulatedFrameOrientation.FOLLOW_DEVICE -> stringResource(R.string.frame_orient_auto)
                                 }
-                                FilterChip(
+                                ApplePillChip(
                                     selected = prefs.frameOrientation == orient,
                                     onClick = { onFrameOrientationChange(orient) },
-                                    label = { Text(label, maxLines = 1, softWrap = false) },
+                                    label = label,
                                 )
                             }
                         }
@@ -927,10 +922,10 @@ fun LiveFramingScreen(
                                     CompositionGuide.DIAGONALS -> stringResource(R.string.guide_diagonals)
                                     CompositionGuide.CENTER_CROSS -> stringResource(R.string.guide_center)
                                 }
-                                FilterChip(
+                                ApplePillChip(
                                     selected = prefs.compositionGuide == guide,
                                     onClick = { onGuideChange(guide) },
-                                    label = { Text(label, maxLines = 1, softWrap = false) },
+                                    label = label,
                                 )
                             }
                         }
@@ -947,21 +942,21 @@ fun LiveFramingScreen(
                                     AspectMask.VIDEO_16_9 -> "16:9"
                                     AspectMask.PORTRAIT_4_5 -> "4:5"
                                 }
-                                FilterChip(
+                                ApplePillChip(
                                     selected = prefs.aspectMask == mask,
                                     onClick = { onAspectChange(mask) },
-                                    label = { Text(label, maxLines = 1, softWrap = false) },
+                                    label = label,
                                 )
                             }
-                            FilterChip(
+                            ApplePillChip(
                                 selected = prefs.showSafeZones,
                                 onClick = { onSafeZonesToggle(!prefs.showSafeZones) },
-                                label = { Text(stringResource(R.string.visor_safe_zones), maxLines = 1, softWrap = false) },
+                                label = stringResource(R.string.visor_safe_zones),
                             )
-                            FilterChip(
+                            ApplePillChip(
                                 selected = prefs.spotMetering,
                                 onClick = { onSpotMeteringToggle(!prefs.spotMetering) },
-                                label = { Text(stringResource(R.string.visor_spot), maxLines = 1, softWrap = false) },
+                                label = stringResource(R.string.visor_spot),
                             )
                         }
 
@@ -984,11 +979,11 @@ fun LiveFramingScreen(
                                 Triple(ViewfinderOverlayMode.BOKEH_PREVIEW, R.string.visor_shader_bokeh, "visor_shader_bokeh"),
                             )
                             gpuModes.forEach { (mode, labelRes, tag) ->
-                                FilterChip(
+                                ApplePillChip(
                                     selected = prefs.overlayMode == mode,
                                     onClick = { onOverlayModeChange(mode) },
                                     modifier = Modifier.testTag(tag),
-                                    label = { Text(stringResource(labelRes), maxLines = 1, softWrap = false) },
+                                    label = stringResource(labelRes),
                                 )
                             }
                         }
@@ -1011,7 +1006,11 @@ fun LiveFramingScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = OpticalPalette.BoneWhite,
                             )
-                            Switch(checked = prefs.sceneAssistEnabled, onCheckedChange = null)
+                            Switch(
+                                checked = prefs.sceneAssistEnabled,
+                                onCheckedChange = null,
+                                colors = appleSwitchColors(),
+                            )
                         }
 
                         if (report.backLenses.size > 1) {
@@ -1019,17 +1018,17 @@ fun LiveFramingScreen(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                FilterChip(
+                                ApplePillChip(
                                     selected = prefs.pinnedPhysicalLensKey == null,
                                     onClick = { onPinLens(null) },
-                                    label = { Text(stringResource(R.string.visor_lock_auto), maxLines = 1, softWrap = false) },
+                                    label = stringResource(R.string.visor_lock_auto),
                                 )
                                 report.backLenses.forEach { pl ->
                                     val key = pl.selectionKey()
-                                    FilterChip(
+                                    ApplePillChip(
                                         selected = prefs.pinnedPhysicalLensKey == key,
                                         onClick = { onPinLens(key) },
-                                        label = { Text("${fmt(pl.equivalentFocal35Mm, 0)}\u00A0mm", maxLines = 1, softWrap = false) },
+                                        label = "${fmt(pl.equivalentFocal35Mm, 0)}\u00A0mm",
                                     )
                                 }
                             }
@@ -1114,33 +1113,38 @@ fun LiveFramingScreen(
         }
     }
 
-    // Hoja deslizable: Cambio rápido de Kit / Cámara / Lente (inspirado en DJI Mimo / Apple Camera)
+    // Hoja deslizable: Cambio rápido de Kit / Cámara / Lente (sin bordes, lista virtualizada)
     if (showQuickGearSheet) {
         ModalBottomSheet(
             onDismissRequest = { showQuickGearSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             containerColor = OpticalPalette.AnodizedSurface,
         ) {
-            Column(
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(
-                    stringResource(R.string.visor_quick_gear_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
+                item {
+                    Text(
+                        stringResource(R.string.visor_quick_gear_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
+                    )
+                }
 
                 if (repository.kits.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.gear_section_kits),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = OpticalPalette.MutedSilver,
-                    )
-                    repository.kits.forEach { kit ->
+                    item {
+                        Text(
+                            stringResource(R.string.gear_section_kits),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = OpticalPalette.MutedSilver,
+                        )
+                    }
+                    items(repository.kits, key = { "kit_${it.id}" }) { kit ->
                         val camObj = repository.findCamera(kit.camera)
                         val camName = camObj?.let { "${it.brand} ${it.model}" } ?: kit.camera
                         val firstLens = kit.lenses.firstOrNull() ?: CatalogRepository.DEFAULT_LENS_ID
@@ -1151,15 +1155,11 @@ fun LiveFramingScreen(
                                 onActivateKit(kit.camera, firstLens, kit.adapters.firstOrNull())
                                 showQuickGearSheet = false
                             },
-                            color = if (isActive) OpticalPalette.AmberContainer else OpticalPalette.MachinedElevated,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(
-                                1.dp,
-                                if (isActive) OpticalPalette.OpticalAmber else OpticalPalette.HairlineBorder,
-                            ),
+                            color = if (isActive) OpticalPalette.MachinedHigh else OpticalPalette.MachinedElevated,
+                            shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     kit.name,
                                     style = MaterialTheme.typography.titleSmall,
@@ -1176,12 +1176,15 @@ fun LiveFramingScreen(
                     }
                 }
 
-                Text(
-                    stringResource(R.string.gear_tab_lenses),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = OpticalPalette.MutedSilver,
-                )
-                compatibleLenses.forEach { compat ->
+                item {
+                    Text(
+                        stringResource(R.string.gear_tab_lenses),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = OpticalPalette.MutedSilver,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+                items(compatibleLenses, key = { "${it.lens.id}_${it.adapter?.id ?: "native"}" }) { compat ->
                     val selected = compat.lens.id == entry.lens.id && compat.adapter?.id == entry.adapter?.id
                     val adapterSuffix = compat.adapter?.let { " · ${it.model}" } ?: ""
                     Surface(
@@ -1189,23 +1192,19 @@ fun LiveFramingScreen(
                             onLensSelected(compat)
                             showQuickGearSheet = false
                         },
-                        color = if (selected) OpticalPalette.AmberContainer else OpticalPalette.MachinedElevated,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(
-                            1.dp,
-                            if (selected) OpticalPalette.OpticalAmber else OpticalPalette.HairlineBorder,
-                        ),
+                        color = if (selected) OpticalPalette.MachinedHigh else OpticalPalette.MachinedElevated,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
                             text = "${compat.lens.brand} ${compat.lens.model}$adapterSuffix",
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (selected) OpticalPalette.OpticalAmber else OpticalPalette.BoneWhite,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                         )
                     }
                 }
-                Spacer(Modifier.height(16.dp))
+                item { Spacer(Modifier.height(20.dp)) }
             }
         }
     }
@@ -1215,6 +1214,7 @@ fun LiveFramingScreen(
         ModalBottomSheet(
             onDismissRequest = { showOpticsSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             containerColor = OpticalPalette.AnodizedSurface,
         ) {
             Column(
@@ -1256,27 +1256,26 @@ private fun ConsoleActionButton(
 ) {
     Surface(
         onClick = onClick,
-        color = if (active) OpticalPalette.AmberContainer else OpticalPalette.MachinedElevated,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, if (active) OpticalPalette.OpticalAmber else OpticalPalette.HairlineBorder),
+        color = if (active) OpticalPalette.MachinedHigh else OpticalPalette.MachinedElevated,
+        shape = CircleShape,
         modifier = modifier,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (active) OpticalPalette.OpticalAmber else OpticalPalette.MutedSilver,
+                tint = if (active) OpticalPalette.OpticalAmber else OpticalPalette.BoneWhite,
                 modifier = Modifier.size(16.dp),
             )
             Spacer(Modifier.width(6.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
                 color = if (active) OpticalPalette.OpticalAmber else OpticalPalette.BoneWhite,
                 maxLines = 1,
                 softWrap = false,
@@ -1481,15 +1480,14 @@ private fun FramingOverlayCanvas(
 private fun StatusPill(text: String, bg: Color, fg: Color) {
     Surface(
         color = bg,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+        shape = CircleShape,
     ) {
         Text(
             text = text,
             color = fg,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
         )
     }
 }
@@ -1501,8 +1499,7 @@ private fun SceneAssistCard(
 ) {
     Surface(
         color = OpticalPalette.GlassPill,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+        shape = RoundedCornerShape(16.dp),
         modifier = modifier,
     ) {
         Column(

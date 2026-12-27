@@ -3,7 +3,6 @@ package io.scenecapture.app.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -15,9 +14,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SliderColors
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,7 +52,111 @@ import io.scenecapture.app.ui.theme.OpticalPalette
 import kotlin.math.abs
 
 /**
- * Cápsula táctil grabada para parámetros ópticos del visor (`18 mm`, `f/4.5`, `3.00 m`).
+ * Colores de Switch estilo Apple Dark Mode: verde iOS `#30D158` activo, gris `#39393D` inactivo,
+ * pulgar blanco limpio sin borde.
+ */
+@Composable
+fun appleSwitchColors(): SwitchColors = SwitchDefaults.colors(
+    checkedThumbColor = Color.White,
+    checkedTrackColor = OpticalPalette.LevelGreen,
+    checkedBorderColor = Color.Transparent,
+    uncheckedThumbColor = Color.White,
+    uncheckedTrackColor = Color(0xFF39393D),
+    uncheckedBorderColor = Color.Transparent,
+)
+
+/**
+ * Colores de Slider neutros de alta precisión sin puntos naranjas gruesos en la barra.
+ */
+@Composable
+fun appleSliderColors(): SliderColors = SliderDefaults.colors(
+    thumbColor = Color.White,
+    activeTrackColor = OpticalPalette.BoneWhite,
+    inactiveTrackColor = OpticalPalette.MachinedHigh,
+    activeTickColor = Color.Transparent,
+    inactiveTickColor = Color.Transparent,
+)
+
+/**
+ * Chip píldora sin borde (`CircleShape`) para selectores y herramientas del visor.
+ */
+@Composable
+fun ApplePillChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        shape = CircleShape,
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = Color.Transparent,
+            selectedBorderColor = Color.Transparent,
+        ),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = OpticalPalette.MachinedElevated,
+            labelColor = OpticalPalette.MutedSilver,
+            selectedContainerColor = OpticalPalette.MachinedHigh,
+            selectedLabelColor = OpticalPalette.OpticalAmber,
+        ),
+        modifier = modifier,
+        label = {
+            Text(
+                text = label,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+    )
+}
+
+/**
+ * Botón secundario tonal sin borde en forma de píldora (reemplaza `OutlinedButton`).
+ */
+@Composable
+fun AppleSecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Button(
+        onClick = onClick,
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = OpticalPalette.MachinedElevated,
+            contentColor = OpticalPalette.BoneWhite,
+        ),
+        elevation = null,
+        modifier = modifier,
+    ) {
+        Text(
+            text = text,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Separador fino (`0.5.dp`) estilo lista agrupada de iOS, usado únicamente entre filas internas. */
+@Composable
+fun InsetDivider(modifier: Modifier = Modifier) {
+    HorizontalDivider(
+        modifier = modifier,
+        thickness = 0.5.dp,
+        color = OpticalPalette.HairlineBorder,
+    )
+}
+
+/**
+ * Cápsula táctil sin borde para parámetros ópticos del visor (`18 mm`, `f/4.5`, `3.00 m`).
  */
 @Composable
 fun LensParameterCapsule(
@@ -55,44 +168,29 @@ fun LensParameterCapsule(
     modifier: Modifier = Modifier,
 ) {
     val bg by animateColorAsState(
-        targetValue = when {
-            selected -> OpticalPalette.AmberContainer
-            else -> OpticalPalette.MachinedElevated
-        },
+        targetValue = if (selected) OpticalPalette.MachinedHigh else OpticalPalette.MachinedElevated,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMedium,
         ),
         label = "capsuleBg",
     )
-    val border by animateColorAsState(
-        targetValue = when {
-            selected -> OpticalPalette.OpticalAmber
-            else -> OpticalPalette.HairlineBorder
-        },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "capsuleBorder",
-    )
 
     Surface(
         onClick = onClick,
         enabled = enabled,
         color = bg,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, border),
+        shape = RoundedCornerShape(16.dp),
         modifier = modifier,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (selected) OpticalPalette.OnAmberContainer else OpticalPalette.MutedSilver,
+                color = if (selected) OpticalPalette.BoneWhite else OpticalPalette.MutedSilver,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
@@ -102,7 +200,7 @@ fun LensParameterCapsule(
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = when {
-                    !enabled -> OpticalPalette.MutedSilver
+                    !enabled -> OpticalPalette.DimEngraving
                     selected -> OpticalPalette.OpticalAmber
                     else -> OpticalPalette.BoneWhite
                 },
@@ -115,11 +213,10 @@ fun LensParameterCapsule(
 }
 
 /**
- * Regla/dial óptico táctil horizontal inspirado en Halide Mark II / AgBr (`21ar/open-ui`):
- * - Manipulación directa 1:1 respetando el punto de agarre (sin saltos bruscos).
- * - Botones finos `-` / `+` en los extremos para pasos precisos con un toque.
- * - `edgeSafeSlider()` para nunca disparar el gesto Back del sistema desde los bordes.
- * - Semántica completa `progressBarRangeInfo` + `setProgress` para TalkBack y pruebas UI.
+ * Regla/dial óptico táctil horizontal sin bordes:
+ * - Ticks grabados flotando sobre negro suave `#111113` con aguja `#FFD60A`.
+ * - Botones circulares `-` / `+` tonales sin contorno.
+ * - `edgeSafeSlider()` y semántica completa para TalkBack y pruebas UI.
  */
 @Composable
 fun TactileLensDial(
@@ -142,7 +239,7 @@ fun TactileLensDial(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -182,9 +279,8 @@ fun TactileLensDial(
             )
 
             Surface(
-                color = OpticalPalette.CarbonBlack,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+                color = Color(0xFF111113),
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .weight(1f)
                     .height(44.dp)
@@ -219,7 +315,6 @@ fun TactileLensDial(
                     val usableW = (w - pad * 2f).coerceAtLeast(1f)
                     val activeX = pad + usableW * fraction
 
-                    // Ticks grabados tipo barril de lente
                     val tickCount = 28
                     for (i in 0..tickCount) {
                         val tf = i / tickCount.toFloat()
@@ -228,11 +323,11 @@ fun TactileLensDial(
                         val distToCursor = abs(tf - fraction)
                         val tickColor = when {
                             distToCursor < 0.04f -> OpticalPalette.OpticalAmber
-                            tf <= fraction -> Color(0xCCF2F4F8)
+                            tf <= fraction -> Color(0xCCF5F5F7)
                             isMajor -> OpticalPalette.MutedSilver
                             else -> OpticalPalette.DimEngraving
                         }
-                        val tickHalfH = if (isMajor) h * 0.28f else h * 0.16f
+                        val tickHalfH = if (isMajor) h * 0.26f else h * 0.14f
                         drawLine(
                             color = tickColor,
                             start = Offset(tx, h * 0.5f - tickHalfH),
@@ -241,31 +336,17 @@ fun TactileLensDial(
                         )
                     }
 
-                    // Línea base sutil de progreso
-                    drawLine(
-                        color = OpticalPalette.AmberContainer,
-                        start = Offset(pad, h - 6f),
-                        end = Offset(pad + usableW, h - 6f),
-                        strokeWidth = 3f,
-                    )
+                    // Aguja flotante amarilla de cámara (#FFD60A)
                     drawLine(
                         color = OpticalPalette.OpticalAmber,
-                        start = Offset(pad, h - 6f),
+                        start = Offset(activeX, 6f),
                         end = Offset(activeX, h - 6f),
-                        strokeWidth = 3f,
-                    )
-
-                    // Aguja indicadora ámbar de enfoque/focal
-                    drawLine(
-                        color = OpticalPalette.OpticalAmber,
-                        start = Offset(activeX, 5f),
-                        end = Offset(activeX, h - 5f),
                         strokeWidth = 4.5f,
                     )
                     drawCircle(
                         color = OpticalPalette.AmberBright,
-                        radius = 4.5f,
-                        center = Offset(activeX, 7f),
+                        radius = 4.2f,
+                        center = Offset(activeX, 8f),
                     )
                 }
             }
@@ -288,8 +369,7 @@ private fun StepBumpButton(
     Surface(
         onClick = onClick,
         color = OpticalPalette.MachinedElevated,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+        shape = CircleShape,
         modifier = Modifier.size(38.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -304,7 +384,8 @@ private fun StepBumpButton(
 }
 
 /**
- * Selector segmentado uniforme sin tintes morados, con borde fino y resalte ámbar/grafito.
+ * Control segmentado estilo iOS (`UISegmentedControl` en modo oscuro):
+ * pista `#1C1C1E` redondeada en píldora sin contorno y pulgar activo `#3A3A3C`.
  */
 @Composable
 fun InstrumentSegmentedRow(
@@ -315,9 +396,8 @@ fun InstrumentSegmentedRow(
     tags: List<String>? = null,
 ) {
     Surface(
-        color = OpticalPalette.CarbonBlack,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+        color = OpticalPalette.AnodizedSurface,
+        shape = CircleShape,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
@@ -328,13 +408,16 @@ fun InstrumentSegmentedRow(
                 val active = idx == selectedIndex
                 val bg by animateColorAsState(
                     targetValue = if (active) OpticalPalette.MachinedHigh else Color.Transparent,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
                     label = "segBg",
                 )
                 Surface(
                     onClick = { onSelect(idx) },
                     color = bg,
-                    shape = RoundedCornerShape(9.dp),
-                    border = if (active) BorderStroke(1.dp, OpticalPalette.OpticalAmber) else null,
+                    shape = CircleShape,
                     modifier = Modifier
                         .weight(1f)
                         .let { base ->
@@ -344,13 +427,13 @@ fun InstrumentSegmentedRow(
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
                     ) {
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            color = if (active) OpticalPalette.OpticalAmber else OpticalPalette.MutedSilver,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (active) OpticalPalette.BoneWhite else OpticalPalette.MutedSilver,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,

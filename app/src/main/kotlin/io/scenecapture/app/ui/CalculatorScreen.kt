@@ -10,15 +10,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +30,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.scenecapture.app.R
+import io.scenecapture.app.ui.components.ApplePillChip
+import io.scenecapture.app.ui.components.AppleSecondaryButton
+import io.scenecapture.app.ui.components.InsetDivider
+import io.scenecapture.app.ui.components.appleSliderColors
+import io.scenecapture.app.ui.theme.OpticalPalette
 import io.scenecapture.camera.hal.DeviceCameraReport
 import io.scenecapture.core.catalog.CameraSpec
 import io.scenecapture.core.catalog.CatalogRepository
@@ -181,20 +184,21 @@ fun CalculatorScreen(
 
         // Selector de criterio CoC
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
+            ApplePillChip(
                 selected = cocCriterion == CocCriterion.STANDARD,
                 onClick = { onCocCriterionChange(CocCriterion.STANDARD) },
-                label = { Text(stringResource(R.string.optics_coc_standard)) },
+                label = stringResource(R.string.optics_coc_standard),
             )
-            FilterChip(
+            ApplePillChip(
                 selected = cocCriterion == CocCriterion.ZEISS,
                 onClick = { onCocCriterionChange(CocCriterion.ZEISS) },
-                label = { Text(stringResource(R.string.optics_coc_zeiss)) },
+                label = stringResource(R.string.optics_coc_zeiss),
             )
         }
 
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        Surface(
+            color = OpticalPalette.MachinedElevated,
+            shape = RoundedCornerShape(18.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -205,6 +209,7 @@ fun CalculatorScreen(
                         value = focalMm.toFloat(),
                         onValueChange = { onFocalChange(it.toDouble()) },
                         valueRange = lens.focalLengthMm.min.toFloat()..lens.focalLengthMm.max.toFloat(),
+                        colors = appleSliderColors(),
                         modifier = Modifier.edgeSafeSlider().testTag("optics_focal_slider"),
                     )
                 } else {
@@ -223,6 +228,7 @@ fun CalculatorScreen(
                     value = effectiveSelectedF.toFloat(),
                     onValueChange = { onApertureChange(it.toDouble()) },
                     valueRange = minAvailableF.toFloat()..maxAvailableF.toFloat(),
+                    colors = appleSliderColors(),
                     modifier = Modifier.edgeSafeSlider().testTag("optics_aperture_slider"),
                 )
 
@@ -231,6 +237,7 @@ fun CalculatorScreen(
                     value = focusDistanceM.toFloat().coerceIn(lens.minFocusDistanceM.toFloat(), 20f),
                     onValueChange = { onFocusDistanceChange(it.toDouble()) },
                     valueRange = lens.minFocusDistanceM.toFloat()..20f,
+                    colors = appleSliderColors(),
                     modifier = Modifier.edgeSafeSlider().testTag("optics_focus_slider"),
                 )
 
@@ -239,28 +246,38 @@ fun CalculatorScreen(
                     value = backgroundDistanceM.toFloat(),
                     onValueChange = { backgroundDistanceM = it.toDouble() },
                     valueRange = 1f..50f,
+                    colors = appleSliderColors(),
                     modifier = Modifier.edgeSafeSlider(),
                 )
             }
         }
 
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        Surface(
+            color = OpticalPalette.MachinedElevated,
+            shape = RoundedCornerShape(18.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("FOV", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 MetricRow("Horizontal", "${fmt(fov.horizontalDeg, 1)}°")
+                InsetDivider()
                 MetricRow("Vertical", "${fmt(fov.verticalDeg, 1)}°")
+                InsetDivider()
                 MetricRow("Diagonal", "${fmt(fov.diagonalDeg, 1)}°")
+                InsetDivider()
                 MetricRow("Crop", "${fmt(cropFactor, 3)}× (${fmt(sensorWidthMm, 1)}×${fmt(sensorHeightMm, 1)} mm)")
                 Spacer(Modifier.height(4.dp))
                 Text("DoF", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 MetricRow("CoC", "${fmt(cocMm, 4)} mm")
+                InsetDivider()
                 MetricRow("H", formatMeters(dof.hyperfocalMm / 1000.0))
+                InsetDivider()
                 MetricRow("Dn", formatMeters(dof.nearLimitMm / 1000.0))
+                InsetDivider()
                 MetricRow("Df", if (dof.isInfiniteFar) "∞" else formatMeters(dof.farLimitMm / 1000.0))
+                InsetDivider()
                 MetricRow("Total", if (dof.isInfiniteFar) "∞" else formatMeters(dof.totalDofMm / 1000.0))
+                InsetDivider()
                 MetricRow(stringResource(R.string.optics_blur_disk), "${fmt(blurDiskMm, 3)} mm")
                 if (diffractionLimited) {
                     Text(
@@ -273,8 +290,9 @@ fun CalculatorScreen(
         }
 
         // Estimador de distancia por estatura de sujeto
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        Surface(
+            color = OpticalPalette.MachinedElevated,
+            shape = RoundedCornerShape(18.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -294,6 +312,7 @@ fun CalculatorScreen(
                     value = frameFillRatio.toFloat(),
                     onValueChange = { frameFillRatio = it.toDouble() },
                     valueRange = 0.2f..0.95f,
+                    colors = appleSliderColors(),
                     modifier = Modifier.edgeSafeSlider(),
                 )
                 MetricRow(stringResource(R.string.optics_est_distance), formatMeters(estDistanceM))
@@ -301,8 +320,9 @@ fun CalculatorScreen(
         }
 
         if (widestPhoneLens != null && frameComparison != null) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            Surface(
+                color = OpticalPalette.MachinedElevated,
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -315,7 +335,7 @@ fun CalculatorScreen(
                         is FrameMappingResult.FitsInsideHardware -> Text(
                             "${fmt(frameComparison.widthRatio * 100.0, 0)} % H × " +
                                 "${fmt(frameComparison.heightRatio * 100.0, 0)} % V",
-                            color = MaterialTheme.colorScheme.secondary,
+                            color = OpticalPalette.PrecisionCyan,
                         )
                         is FrameMappingResult.HardwareFovExceeded -> Text(
                             stringResource(
@@ -340,9 +360,11 @@ private fun CameraDropdown(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier = Modifier.fillMaxWidth()) {
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-            Text("${selected.brand} ${selected.model} (${selected.sensor.format})")
-        }
+        AppleSecondaryButton(
+            text = "${selected.brand} ${selected.model} (${selected.sensor.format.uppercase()})",
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth(),
+        )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             cameras.forEach { cam ->
                 val userTag = if (cam.id.startsWith("user.")) " [LOCAL]" else ""
@@ -366,15 +388,17 @@ private fun LensDropdown(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier = Modifier.fillMaxWidth()) {
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-            val tag = if (selected.isAdapted) " [adaptado]" else ""
-            Text("${selected.lens.brand} ${selected.lens.model}$tag")
-        }
+        val tag = if (selected.isAdapted) " [adaptado]" else ""
+        AppleSecondaryButton(
+            text = "${selected.lens.brand} ${selected.lens.model}$tag",
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth(),
+        )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             entries.forEach { entry ->
-                val tag = entry.adapter?.let { " · vía ${it.brand} ${it.model}" } ?: ""
+                val entryTag = entry.adapter?.let { " · vía ${it.brand} ${it.model}" } ?: ""
                 DropdownMenuItem(
-                    text = { Text("${entry.lens.brand} ${entry.lens.model}$tag") },
+                    text = { Text("${entry.lens.brand} ${entry.lens.model}$entryTag") },
                     onClick = {
                         expanded = false
                         onSelected(entry)
@@ -387,7 +411,7 @@ private fun LensDropdown(
 
 @Composable
 private fun InfoBanner(text: String) {
-    Text(text = text, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+    Text(text = text, color = OpticalPalette.OpticalAmber, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

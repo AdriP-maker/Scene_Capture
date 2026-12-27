@@ -7,6 +7,8 @@ import android.view.View
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsToggleable
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -188,41 +191,56 @@ class SceneCaptureComprehensiveUiTest {
         }
 
         // Acordeón Pro: verifica modo Directo y lo vuelve a plegar
-        composeRule.onNodeWithTag("meter_pro_accordion").performScrollTo().performClick()
+        composeRule.onNodeWithTag("meter_lazy_list")
+            .performScrollToNode(hasTestTag("meter_pro_accordion"))
+        composeRule.onNodeWithTag("meter_pro_accordion").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithTag("meter_mode_direct").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("meter_mode_direct").performScrollTo().performClick()
-        composeRule.onNodeWithTag("meter_pro_accordion").performScrollTo().performClick()
+        composeRule.onNodeWithTag("meter_lazy_list")
+            .performScrollToNode(hasTestTag("meter_mode_direct"))
+        composeRule.onNodeWithTag("meter_mode_direct").performClick()
+        composeRule.onNodeWithTag("meter_lazy_list")
+            .performScrollToNode(hasTestTag("meter_pro_accordion"))
+        composeRule.onNodeWithTag("meter_pro_accordion").performClick()
 
+        composeRule.onNodeWithTag("meter_lazy_list")
+            .performScrollToNode(hasTestTag("meter_ev_comp_slider"))
         composeRule.onNodeWithTag("meter_ev_comp_slider")
-            .performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
 
-        composeRule.onNodeWithText(str(R.string.meter_manual_source)).performScrollTo().performClick()
+        val manualSourceLabel = str(R.string.meter_manual_source)
+        composeRule.onNodeWithTag("meter_lazy_list")
+            .performScrollToNode(hasText(manualSourceLabel))
+        composeRule.onNodeWithText(manualSourceLabel).performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithTag("meter_manual_ev_slider")
                 .fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNodeWithTag("meter_lazy_list")
+            .performScrollToNode(hasTestTag("meter_manual_ev_slider"))
         composeRule.onNodeWithTag("meter_manual_ev_slider")
-            .performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(15f) }
+        composeRule.onNodeWithTag("meter_lazy_list")
+            .performScrollToNode(hasText("EV100: 15.00"))
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("EV100: 15.00")
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("EV100: 15.00").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("EV100: 15.00").assertIsDisplayed()
 
         // F01: switch de medición puntual fusionado como toggleable accesible
+        composeRule.onNodeWithTag("meter_lazy_list")
+            .performScrollToNode(hasTestTag("meter_spot_switch"))
         composeRule.onNodeWithTag("meter_spot_switch")
-            .performScrollTo()
             .assertIsToggleable()
             .performClick()
         composeRule.onNodeWithTag("meter_spot_switch").performClick()
 
-        composeRule.onNodeWithText("Av").performScrollTo().performClick()
-        composeRule.onNodeWithText("Tv").performScrollTo().performClick()
-        composeRule.onNodeWithText("P").performScrollTo().performClick()
+        composeRule.onNodeWithTag("meter_lazy_list").performScrollToNode(hasText("Av"))
+        composeRule.onNodeWithText("Av").performClick()
+        composeRule.onNodeWithText("Tv").performClick()
+        composeRule.onNodeWithText("P").performClick()
     }
 
     @Test
@@ -233,42 +251,55 @@ class SceneCaptureComprehensiveUiTest {
 
         // Camera Override
         composeRule.onNodeWithText(str(R.string.gear_tab_cameras)).performScrollTo().performClick()
-        composeRule.onNodeWithText("+ ${str(R.string.gear_new_camera)}").performScrollTo().performClick()
+        composeRule.onNodeWithTag("gear_lazy_list")
+            .performScrollToNode(hasText("+ ${str(R.string.gear_new_camera)}"))
+        composeRule.onNodeWithText("+ ${str(R.string.gear_new_camera)}").performClick()
         composeRule.onNodeWithText(str(R.string.action_save)).performClick()
+        composeRule.waitForIdle()
         val camDeleteTag = "entity_delete_user.eos-r100-personal"
-        composeRule.waitUntil(timeoutMillis = 8_000) {
-            composeRule.onAllNodesWithText("EOS R100 (personal)", substring = true)
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag(camDeleteTag).performScrollTo().performClick()
+        composeRule.onNodeWithTag("gear_lazy_list")
+            .performScrollToNode(hasText("EOS R100 (personal)", substring = true))
+        composeRule.onNodeWithTag("gear_lazy_list")
+            .performScrollToNode(hasTestTag(camDeleteTag))
+        composeRule.onNodeWithTag(camDeleteTag).performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
             composeRule.onAllNodesWithTag(camDeleteTag).fetchSemanticsNodes().isEmpty()
         }
 
         // Custom Adapter
-        composeRule.onNodeWithText(str(R.string.gear_tab_adapters)).performScrollTo().performClick()
-        composeRule.onNodeWithText("+ ${str(R.string.gear_new_adapter)}").performScrollTo().performClick()
+        composeRule.onNodeWithTag("gear_lazy_list")
+            .performScrollToNode(hasText(str(R.string.gear_tab_adapters)))
+        composeRule.onNodeWithText(str(R.string.gear_tab_adapters)).performClick()
+        composeRule.onNodeWithTag("gear_lazy_list")
+            .performScrollToNode(hasText("+ ${str(R.string.gear_new_adapter)}"))
+        composeRule.onNodeWithText("+ ${str(R.string.gear_new_adapter)}").performClick()
         composeRule.onNodeWithText(str(R.string.action_save)).performClick()
+        composeRule.waitForIdle()
         val adapterDeleteTag = "entity_delete_user.generic-speed-booster-0-71x"
-        composeRule.waitUntil(timeoutMillis = 8_000) {
-            composeRule.onAllNodesWithText("Generic Speed Booster 0.71x", substring = true)
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag(adapterDeleteTag).performScrollTo().performClick()
+        composeRule.onNodeWithTag("gear_lazy_list")
+            .performScrollToNode(hasText("Generic Speed Booster 0.71x", substring = true))
+        composeRule.onNodeWithTag("gear_lazy_list")
+            .performScrollToNode(hasTestTag(adapterDeleteTag))
+        composeRule.onNodeWithTag(adapterDeleteTag).performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
             composeRule.onAllNodesWithTag(adapterDeleteTag).fetchSemanticsNodes().isEmpty()
         }
 
         // Custom Kit & Activation -> jumps to Visor
-        composeRule.onNodeWithTag("gear_section_kits").performScrollTo().performClick()
-        composeRule.onNodeWithText("+ ${str(R.string.gear_new_kit)}").performScrollTo().performClick()
+        composeRule.onNodeWithTag("gear_lazy_list")
+            .performScrollToNode(hasTestTag("gear_section_kits"))
+        composeRule.onNodeWithTag("gear_section_kits").performClick()
+        composeRule.onNodeWithTag("gear_lazy_list")
+            .performScrollToNode(hasText("+ ${str(R.string.gear_new_kit)}"))
+        composeRule.onNodeWithText("+ ${str(R.string.gear_new_kit)}").performClick()
         composeRule.onNodeWithText(str(R.string.action_save)).performClick()
+        composeRule.waitForIdle()
         val kitId = "user.kit-kit-producci-n"
-        composeRule.waitUntil(timeoutMillis = 8_000) {
-            composeRule.onAllNodesWithText("Kit Producción", substring = true)
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag("kit_activate_$kitId").performScrollTo().performClick()
+        composeRule.onNodeWithTag("gear_lazy_list")
+            .performScrollToNode(hasText("Kit Producción", substring = true))
+        composeRule.onNodeWithTag("gear_lazy_list")
+            .performScrollToNode(hasTestTag("kit_activate_$kitId"))
+        composeRule.onNodeWithTag("kit_activate_$kitId").performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
             composeRule.onAllNodesWithTag("visor_kit_switcher")
                 .fetchSemanticsNodes().isNotEmpty()
@@ -276,8 +307,12 @@ class SceneCaptureComprehensiveUiTest {
 
         // Cleanup kit
         composeRule.onNodeWithText(gearTabLabel()).performClick()
-        composeRule.onNodeWithTag("gear_section_kits").performScrollTo().performClick()
-        composeRule.onNodeWithTag("kit_delete_$kitId").performScrollTo().performClick()
+        composeRule.onNodeWithTag("gear_lazy_list")
+            .performScrollToNode(hasTestTag("gear_section_kits"))
+        composeRule.onNodeWithTag("gear_section_kits").performClick()
+        composeRule.onNodeWithTag("gear_lazy_list")
+            .performScrollToNode(hasTestTag("kit_delete_$kitId"))
+        composeRule.onNodeWithTag("kit_delete_$kitId").performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
             composeRule.onAllNodesWithTag("kit_delete_$kitId").fetchSemanticsNodes().isEmpty()
         }
@@ -314,30 +349,35 @@ class SceneCaptureComprehensiveUiTest {
         ensureReadyAndDismissOnboarding()
         composeRule.onNodeWithText(meterTabLabel()).performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
-            composeRule.onAllNodesWithTag("meter_pro_accordion")
+            composeRule.onAllNodesWithTag("meter_lazy_list")
                 .fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNodeWithTag("meter_pro_accordion").performScrollTo().performClick()
+        composeRule.onNodeWithTag("meter_lazy_list")
+            .performScrollToNode(hasTestTag("meter_pro_accordion"))
+        composeRule.onNodeWithTag("meter_pro_accordion").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithTag("meter_open_ols_wizard")
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("meter_open_ols_wizard").performScrollTo().performClick()
+        composeRule.onNodeWithTag("meter_lazy_list")
+            .performScrollToNode(hasTestTag("meter_open_ols_wizard"))
+        composeRule.onNodeWithTag("meter_open_ols_wizard").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText(str(R.string.ols_dialog_title))
                 .fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText(str(R.string.action_save)).performClick()
+        composeRule.waitForIdle()
 
         val deleteLabel = str(R.string.action_delete)
-        composeRule.waitUntil(timeoutMillis = 8_000) {
-            composeRule.onAllNodesWithText("user.cal-", substring = true)
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onAllNodesWithText("user.cal-", substring = true).onFirst().performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("meter_lazy_list")
+            .performScrollToNode(hasText("user.cal-", substring = true))
+        composeRule.onAllNodesWithText("user.cal-", substring = true).onFirst().assertIsDisplayed()
 
-        composeRule.onAllNodesWithText(deleteLabel).onFirst().performScrollTo().performClick()
+        composeRule.onNodeWithTag("meter_lazy_list")
+            .performScrollToNode(hasText(deleteLabel))
+        composeRule.onAllNodesWithText(deleteLabel).onFirst().performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
             composeRule.onAllNodesWithText(deleteLabel).fetchSemanticsNodes().isEmpty()
         }

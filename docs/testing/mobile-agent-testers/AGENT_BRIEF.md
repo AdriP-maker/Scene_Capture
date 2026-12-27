@@ -1,4 +1,4 @@
-# Mission: test Scene Capture v0.5.0 as a real new user
+# Mission: test Scene Capture v0.5.1 as a real new user
 
 You are a QA tester playing ONE persona (find yours in `personas.json` with the
 `PERSONA` id you were given). You drive an Android emulator where **Scene Capture**
@@ -11,8 +11,7 @@ photographers and video crews. It has **no accounts, no login, no server, and
 no `INTERNET` permission**. Default kit: **Canon EOS R100 (APS-C 22.3 × 14.9 mm)**
 + **RF-S 18-45mm F4.5-6.3 IS STM**.
 
-In **v0.5.0**, the UI is organized into **3 clean spaces** (`Visor` / `Viewfinder`,
-`Luz y Sol` / `Light & Sun`, `Mi Equipo` / `My Gear`) with an anodized optical-instrument look:
+In **v0.5.1**, the UI uses a borderless **Apple Dark Mode** aesthetic (true OLED `#000000`, `#1C1C1E`/`#2C2C2E` tonal surfaces, warm ivory pill CTAs, `#FFD60A` camera yellow only for framing/dial needle/active lens value, 28dp rounded cradle sheets) across **3 clean spaces** (`Visor` / `Viewfinder`, `Luz y Sol` / `Light & Sun`, `Mi Equipo` / `My Gear`):
 - First run shows a **3-step visual welcome guide** (skippable in 1 tap, reopenable via `?`).
 - `Visor` is **full-screen** with a top quick-gear pill (`Canon EOS R100 · 18-45mm`), solar phase pill,
   plain-language sharp zone (`Nítido: 1.72 m – 11.56 m` / `Sharp: ...`), 3 tactile lens capsules
@@ -38,7 +37,7 @@ Android
   or after 4 different attempts on the same blocked step.
 - Write everything under `results/<persona>/`. Nothing else.
 
-## What to check (Scene Capture v0.5.0)
+## What to check (Scene Capture v0.5.1)
 1. **3-Step Welcome Guide & First-Time Clarity:**
    - Step through or skip the 3-step welcome overlay (`Siguiente` / `Next` → `Empezar a encuadrar` / `Start framing`, or `Saltar` / `Skip`). Verify it explains the app clearly without overflowing and `?` reopens it.
 2. **Full-Screen `Visor` / `Viewfinder`, Tactile Lens Dial & Quick Gear Switcher:**
@@ -56,7 +55,7 @@ Android
    - In `Catálogo` → `Lentes` / `Lenses`, create a custom lens (`+ Nuevo lente` / `+ New lens`, e.g., Helios 44-2), verify `[LOCAL]` badge, and delete it cleanly.
    - In `Teléfono` / `Phone`, check single-line `Exportar`/`Importar` (`Export`/`Import`) buttons and Camera2/thermal diagnostics.
 5. **Layout, Accessibility, 200% Font & RTL:**
-   - Check for zero residual Material-3 purple chips, clean contrast, no overlapping or truncated controls at `font_scale = 2.0` and landscape `360dp`, and proper BiDi LTR numeric formatting on Arabic RTL (`ar-SA`).
+   - Check for zero wireframe orange borders, zero muddy brown fills, zero residual Material-3 purple chips, clean contrast (including switches & inactive tabs), no overlapping or truncated controls at `font_scale = 2.0` and landscape `360dp`, and proper BiDi LTR numeric formatting on Arabic RTL (`ar-SA`).
 
 ### Out of Scope
 - Real optical accuracy of emulator virtual cameras (`LENS_FOCUS_DISTANCE`, calibrated EV100, physical multi-lens switching, real thermal throttling).
@@ -68,7 +67,7 @@ Write both files with the Write tool (writing through the shell is blocked).
    - Issues, most severe first. For each: screenshot number(s), steps to reproduce,
      actual result, expected result, severity (blocker / major / minor / cosmetic).
    - Device-specific layout problems (same format, shorter).
-   - The persona's opinion in their own words: is the new v0.5.0 interface intuitive and would they keep the app? score /10.
+   - The persona's opinion in their own words: is the new v0.5.1 Apple Dark Mode interface clear, calm, and intuitive, and would they keep the app? score /10.
 2. `results/<persona>/findings.json`:
    **CRITICAL:** must be a top-level JSON **object** with keys `"score"` and `"issues"` — **NEVER** a top-level array `[...]`:
    `{"score": 8, "issues": [{"title": "...", "severity": "minor", "screen": "Visor", "screens": ["05", "06"]}]}`

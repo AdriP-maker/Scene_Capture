@@ -2,24 +2,25 @@ package io.scenecapture.app.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,10 +38,12 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.scenecapture.app.BuildConfig
 import io.scenecapture.app.R
+import io.scenecapture.app.ui.components.ApplePillChip
+import io.scenecapture.app.ui.components.AppleSecondaryButton
+import io.scenecapture.app.ui.components.InsetDivider
 import io.scenecapture.app.ui.components.InstrumentSegmentedRow
 import io.scenecapture.app.ui.theme.OpticalPalette
 import io.scenecapture.camera.hal.DeviceCameraReport
@@ -123,35 +126,42 @@ fun CatalogAndHardwareScreen(
     fun mountDisplayName(mountId: String): String =
         repository.findMount(mountId)?.name ?: mountId
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+    LazyColumn(
+        modifier = modifier.fillMaxSize().testTag("gear_lazy_list"),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // 3 vistas claras en lugar de 5 sub-pestañas técnicas
-        InstrumentSegmentedRow(
-            options = listOf(
-                stringResource(R.string.gear_section_kits),
-                stringResource(R.string.gear_section_catalog),
-                stringResource(R.string.gear_section_phone),
-            ),
-            selectedIndex = section,
-            onSelect = { section = it },
-            tags = listOf("gear_section_kits", "gear_section_catalog", "gear_section_phone"),
-        )
+        item(key = "section_tabs") {
+            InstrumentSegmentedRow(
+                options = listOf(
+                    stringResource(R.string.gear_section_kits),
+                    stringResource(R.string.gear_section_catalog),
+                    stringResource(R.string.gear_section_phone),
+                ),
+                selectedIndex = section,
+                onSelect = { section = it },
+                tags = listOf("gear_section_kits", "gear_section_catalog", "gear_section_phone"),
+            )
+        }
 
         statusMessage?.let { msg ->
-            Text(msg, color = OpticalPalette.PrecisionCyan, style = MaterialTheme.typography.bodySmall)
+            item(key = "status_msg") {
+                Text(msg, color = OpticalPalette.PrecisionCyan, style = MaterialTheme.typography.bodySmall)
+            }
         }
 
         when (section) {
             0 -> {
-                Button(onClick = { showNewKitDialog = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("+ ${stringResource(R.string.gear_new_kit)}", fontWeight = FontWeight.Bold)
+                item(key = "new_kit_btn") {
+                    Button(
+                        onClick = { showNewKitDialog = true },
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("+ ${stringResource(R.string.gear_new_kit)}", fontWeight = FontWeight.Bold)
+                    }
                 }
-                repository.kits.forEach { kit ->
+                items(repository.kits, key = { "kit_${it.id}" }) { kit ->
                     val camObj = repository.findCamera(kit.camera)
                     val camDisplay = camObj?.let {
                         "${it.brand} ${it.model} · ${it.sensor.format.uppercase()}"
@@ -163,11 +173,7 @@ fun CatalogAndHardwareScreen(
 
                     Surface(
                         color = OpticalPalette.AnodizedSurface,
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(
-                            1.dp,
-                            if (isActive) OpticalPalette.OpticalAmber else OpticalPalette.HairlineBorder,
-                        ),
+                        shape = RoundedCornerShape(20.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
@@ -188,16 +194,15 @@ fun CatalogAndHardwareScreen(
                                 )
                                 if (isActive) {
                                     Surface(
-                                        color = OpticalPalette.AmberContainer,
-                                        shape = RoundedCornerShape(6.dp),
-                                        border = BorderStroke(1.dp, OpticalPalette.OpticalAmber),
+                                        color = OpticalPalette.MachinedElevated,
+                                        shape = CircleShape,
                                     ) {
                                         Text(
                                             stringResource(R.string.gear_active_badge),
                                             style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = OpticalPalette.OpticalAmber,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = OpticalPalette.LevelGreen,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                         )
                                     }
                                 }
@@ -223,7 +228,11 @@ fun CatalogAndHardwareScreen(
                                         )
                                     },
                                 ) {
-                                    Text(stringResource(R.string.action_activate), fontWeight = FontWeight.Bold)
+                                    Text(
+                                        stringResource(R.string.action_activate),
+                                        color = OpticalPalette.BoneWhite,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
                                 }
                                 if (kit.id.startsWith("user.")) {
                                     TextButton(
@@ -240,29 +249,37 @@ fun CatalogAndHardwareScreen(
             }
 
             1 -> {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    listOf(
-                        stringResource(R.string.gear_tab_cameras),
-                        stringResource(R.string.gear_tab_lenses),
-                        stringResource(R.string.gear_tab_adapters),
-                    ).forEachIndexed { idx, label ->
-                        FilterChip(
-                            selected = catalogKind == idx,
-                            onClick = { catalogKind = idx },
-                            label = { Text(label, maxLines = 1, softWrap = false) },
-                        )
+                item(key = "catalog_kind_chips") {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(
+                            stringResource(R.string.gear_tab_cameras),
+                            stringResource(R.string.gear_tab_lenses),
+                            stringResource(R.string.gear_tab_adapters),
+                        ).forEachIndexed { idx, label ->
+                            ApplePillChip(
+                                selected = catalogKind == idx,
+                                onClick = { catalogKind = idx },
+                                label = label,
+                            )
+                        }
                     }
                 }
 
                 when (catalogKind) {
                     0 -> {
-                        Button(onClick = { showNewCameraOverrideDialog = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text("+ ${stringResource(R.string.gear_new_camera)}")
+                        item(key = "new_cam_btn") {
+                            Button(
+                                onClick = { showNewCameraOverrideDialog = true },
+                                shape = CircleShape,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("+ ${stringResource(R.string.gear_new_camera)}", fontWeight = FontWeight.Bold)
+                            }
                         }
-                        repository.cameras.forEach { cam ->
+                        items(repository.cameras, key = { "cam_${it.id}" }) { cam ->
                             val isUser = cam.id.startsWith("user.")
                             EntityCard(
                                 entityId = cam.id,
@@ -275,10 +292,16 @@ fun CatalogAndHardwareScreen(
                     }
 
                     1 -> {
-                        Button(onClick = { showNewLensDialog = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text("+ ${stringResource(R.string.gear_new_lens)}")
+                        item(key = "new_lens_btn") {
+                            Button(
+                                onClick = { showNewLensDialog = true },
+                                shape = CircleShape,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("+ ${stringResource(R.string.gear_new_lens)}", fontWeight = FontWeight.Bold)
+                            }
                         }
-                        repository.lenses.forEach { lens ->
+                        items(repository.lenses, key = { "lens_${it.id}" }) { lens ->
                             val isUser = lens.id.startsWith("user.")
                             val fMin = lens.maxAperture.maxFNumberAt(lens.focalLengthMm.min)
                             val fMax = lens.maxAperture.maxFNumberAt(lens.focalLengthMm.max)
@@ -300,10 +323,16 @@ fun CatalogAndHardwareScreen(
                     }
 
                     else -> {
-                        Button(onClick = { showNewAdapterDialog = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text("+ ${stringResource(R.string.gear_new_adapter)}")
+                        item(key = "new_adapter_btn") {
+                            Button(
+                                onClick = { showNewAdapterDialog = true },
+                                shape = CircleShape,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("+ ${stringResource(R.string.gear_new_adapter)}", fontWeight = FontWeight.Bold)
+                            }
                         }
-                        repository.adapters.forEach { ad ->
+                        items(repository.adapters, key = { "adapter_${it.id}" }) { ad ->
                             val isUser = ad.id.startsWith("user.")
                             EntityCard(
                                 entityId = ad.id,
@@ -318,63 +347,73 @@ fun CatalogAndHardwareScreen(
             }
 
             else -> {
-                // Respaldo local .scbundle + diagnóstico Camera2 y gobernador térmico
-                Surface(
-                    color = OpticalPalette.AnodizedSurface,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                item(key = "backup_card") {
+                    Surface(
+                        color = OpticalPalette.AnodizedSurface,
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(
-                            stringResource(R.string.gear_backup_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedButton(
-                                onClick = { exportLauncher.launch("scene-capture-backup.scbundle.json") },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(
-                                    stringResource(R.string.action_export_bundle),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                stringResource(R.string.gear_backup_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                AppleSecondaryButton(
+                                    text = stringResource(R.string.action_export_bundle),
+                                    onClick = { exportLauncher.launch("scene-capture-backup.scbundle.json") },
+                                    modifier = Modifier.weight(1f),
                                 )
-                            }
-                            OutlinedButton(
-                                onClick = { importLauncher.launch(arrayOf("application/json", "text/plain")) },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(
-                                    stringResource(R.string.action_import_bundle),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
+                                AppleSecondaryButton(
+                                    text = stringResource(R.string.action_import_bundle),
+                                    onClick = { importLauncher.launch(arrayOf("application/json", "text/plain")) },
+                                    modifier = Modifier.weight(1f),
                                 )
                             }
                         }
                     }
                 }
 
-                HardwareAndThermalSection(
-                    report = report,
-                    thermalBudget = thermalBudget,
-                    hasCameraPermission = hasCameraPermission,
-                    onRequestPermission = onRequestPermission,
-                    onRefresh = onRefreshHardware,
-                )
+                item(key = "hw_summary") {
+                    HardwareSummaryCard(
+                        report = report,
+                        thermalBudget = thermalBudget,
+                        hasCameraPermission = hasCameraPermission,
+                        onRequestPermission = onRequestPermission,
+                        onRefresh = onRefreshHardware,
+                    )
+                }
 
-                val flavorBadge = if (BuildConfig.ALLOW_PROPRIETARY_DEPTH) "FULL" else "FOSS"
-                Text(
-                    stringResource(R.string.gear_offline_footer, BuildConfig.VERSION_NAME, flavorBadge),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = OpticalPalette.DimEngraving,
-                )
+                if (report.backLenses.isEmpty()) {
+                    item(key = "no_back_lenses") {
+                        Text(
+                            stringResource(R.string.gear_no_back_lenses),
+                            color = OpticalPalette.MutedSilver,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                } else {
+                    items(
+                        items = report.backLenses,
+                        key = { "hw_${it.logicalCameraId}_${it.physicalCameraId ?: "log"}" },
+                    ) { lens ->
+                        PhysicalLensDetailCard(lens)
+                    }
+                }
+
+                item(key = "offline_footer") {
+                    val flavorBadge = if (BuildConfig.ALLOW_PROPRIETARY_DEPTH) "FULL" else "FOSS"
+                    Text(
+                        stringResource(R.string.gear_offline_footer, BuildConfig.VERSION_NAME, flavorBadge),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = OpticalPalette.DimEngraving,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
             }
         }
     }
@@ -435,8 +474,7 @@ private fun EntityCard(
 ) {
     Surface(
         color = OpticalPalette.AnodizedSurface,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+        shape = RoundedCornerShape(18.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -470,80 +508,75 @@ private fun EntityCard(
 }
 
 @Composable
-private fun HardwareAndThermalSection(
+private fun HardwareSummaryCard(
     report: DeviceCameraReport,
     thermalBudget: ThermalBudget,
     hasCameraPermission: Boolean,
     onRequestPermission: () -> Unit,
     onRefresh: () -> Unit,
 ) {
-    Surface(
-        color = OpticalPalette.AnodizedSurface,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                "${report.manufacturer} ${report.model} · API ${report.androidSdk}",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                "Camera2: ${report.overallTier.labelEs}",
-                color = if (report.overallTier.supportsFullPhysicalControl) {
-                    OpticalPalette.PrecisionCyan
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Surface(
+            color = OpticalPalette.AnodizedSurface,
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "${report.manufacturer} ${report.model} · API ${report.androidSdk}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "Camera2: ${report.overallTier.labelEs}",
+                    color = if (report.overallTier.supportsFullPhysicalControl) {
+                        OpticalPalette.PrecisionCyan
+                    } else {
+                        OpticalPalette.OpticalAmber
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                val thermalLabel = stringResource(
+                    when (thermalBudget.level) {
+                        ThermalLevel.NOMINAL -> R.string.thermal_nominal
+                        ThermalLevel.LIGHT -> R.string.thermal_light
+                        ThermalLevel.MODERATE -> R.string.thermal_moderate
+                        ThermalLevel.SEVERE -> R.string.thermal_severe
+                        ThermalLevel.CRITICAL -> R.string.thermal_critical
+                    }
+                )
+                val powerSaveSuffix = if (thermalBudget.powerSaveActive) {
+                    " · ${stringResource(R.string.gear_power_save_active)}"
                 } else {
-                    OpticalPalette.OpticalAmber
-                },
-                style = MaterialTheme.typography.bodySmall,
-            )
-            val thermalLabel = stringResource(
-                when (thermalBudget.level) {
-                    ThermalLevel.NOMINAL -> R.string.thermal_nominal
-                    ThermalLevel.LIGHT -> R.string.thermal_light
-                    ThermalLevel.MODERATE -> R.string.thermal_moderate
-                    ThermalLevel.SEVERE -> R.string.thermal_severe
-                    ThermalLevel.CRITICAL -> R.string.thermal_critical
+                    ""
                 }
-            )
-            val powerSaveSuffix = if (thermalBudget.powerSaveActive) {
-                " · ${stringResource(R.string.gear_power_save_active)}"
-            } else {
-                ""
-            }
-            Text(
-                "${stringResource(R.string.gear_thermal_title)}: $thermalLabel · " +
-                    "${thermalBudget.targetFpsMax} fps · máx. ${thermalBudget.maxPreviewWidth}×${thermalBudget.maxPreviewHeight}$powerSaveSuffix",
-                style = MaterialTheme.typography.bodySmall,
-                color = OpticalPalette.MutedSilver,
-            )
-            report.probeWarning?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    "${stringResource(R.string.gear_thermal_title)}: $thermalLabel · " +
+                        "${thermalBudget.targetFpsMax} fps · máx. ${thermalBudget.maxPreviewWidth}×${thermalBudget.maxPreviewHeight}$powerSaveSuffix",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = OpticalPalette.MutedSilver,
+                )
+                report.probeWarning?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
-    }
 
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (!hasCameraPermission) {
-            Button(onClick = onRequestPermission, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.action_grant_camera))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!hasCameraPermission) {
+                Button(
+                    onClick = onRequestPermission,
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.action_grant_camera))
+                }
             }
-        }
-        OutlinedButton(onClick = onRefresh, modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.action_refresh))
-        }
-    }
-
-    if (report.backLenses.isEmpty()) {
-        Text(
-            stringResource(R.string.gear_no_back_lenses),
-            color = OpticalPalette.MutedSilver,
-            style = MaterialTheme.typography.bodySmall,
-        )
-    } else {
-        report.backLenses.forEach { lens ->
-            PhysicalLensDetailCard(lens)
+            AppleSecondaryButton(
+                text = stringResource(R.string.action_refresh),
+                onClick = onRefresh,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -552,11 +585,10 @@ private fun HardwareAndThermalSection(
 private fun PhysicalLensDetailCard(lens: PhysicalLensInfo) {
     Surface(
         color = OpticalPalette.AnodizedSurface,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+        shape = RoundedCornerShape(18.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val idText = if (lens.physicalCameraId != null) {
                 "Lógica ${lens.logicalCameraId} / Física ${lens.physicalCameraId}"
             } else {
@@ -567,13 +599,18 @@ private fun PhysicalLensDetailCard(lens: PhysicalLensInfo) {
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
             )
-            Text(idText, style = MaterialTheme.typography.bodySmall, color = OpticalPalette.OpticalAmber)
-            Spacer(Modifier.height(2.dp))
+            Text(idText, style = MaterialTheme.typography.bodySmall, color = OpticalPalette.MutedSilver)
+            InsetDivider()
             HwLine(stringResource(R.string.gear_hw_physical_focal), "${fmt(lens.primaryFocalMm.toDouble(), 2)} mm")
+            InsetDivider()
             HwLine("Sensor activo", "${fmt(lens.activeSensorWidthMm.toDouble(), 2)} × ${fmt(lens.activeSensorHeightMm.toDouble(), 2)} mm")
+            InsetDivider()
             HwLine("FOV (H × V)", "${fmt(lens.hfovDeg, 1)}° × ${fmt(lens.vfovDeg, 1)}°")
+            InsetDivider()
             HwLine("Calibración foco", lens.focusCalibration.labelEs)
+            InsetDivider()
             HwLine("Bloqueo físico", lens.lockStrategy.labelEs)
+            InsetDivider()
             HwLine(
                 "Capacidades",
                 buildList {
@@ -618,6 +655,7 @@ private fun NewKitDialog(
         ?: repository.compatibleLensesFor(defaultCam).first().lens
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = OpticalPalette.AnodizedSurface,
         title = { Text(stringResource(R.string.gear_new_kit)) },
         text = {
             Column(
@@ -658,6 +696,7 @@ private fun NewCameraOverrideDialog(
     var cocText by remember { mutableStateOf("0.019") }
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = OpticalPalette.AnodizedSurface,
         title = { Text(stringResource(R.string.gear_new_camera)) },
         text = {
             Column(
@@ -696,6 +735,7 @@ private fun NewLensDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = OpticalPalette.AnodizedSurface,
         title = { Text(stringResource(R.string.gear_new_lens)) },
         text = {
             Column(
@@ -760,6 +800,7 @@ private fun NewAdapterDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = OpticalPalette.AnodizedSurface,
         title = { Text(stringResource(R.string.gear_new_adapter)) },
         text = {
             Column(

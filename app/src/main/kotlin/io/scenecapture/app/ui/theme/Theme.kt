@@ -11,46 +11,51 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * Paleta de instrumento óptico de cine (inspirada en Leica / Halide Mark II / Blackmagic):
- * negro carbón mate, grafito anodizado sin tintes morados residuales de Material 3,
- * acento ámbar óptico para escalas activas y cian técnico para referencias secundarias.
+ * Paleta Apple Dark Mode (iOS HIG) con acento de cámara y botones píldora blanco marfil:
+ * - Negro OLED `#000000` como lienzo real (`systemBackground`)
+ * - Superficies neutras `#1C1C1E` / `#2C2C2E` / `#3A3A3C` sin bordes ni fondos café
+ * - Botón primario píldora marfil cálido (`#F5F3EE` + texto oscuro)
+ * - Amarillo cámara (`#FFD60A`) reservado estrictamente al encuadre, aguja del dial y valor activo
  */
 object OpticalPalette {
-    val CarbonBlack = Color(0xFF0A0C0F)
-    val AnodizedSurface = Color(0xFF13161C)
-    val MachinedElevated = Color(0xFF1B2028)
-    val MachinedHigh = Color(0xFF232934)
-    val HairlineBorder = Color(0xFF2C3340)
-    val SubtleBorder = Color(0xFF1E242E)
-    val GlassHud = Color(0xDB0D1015)
-    val GlassPill = Color(0xCC12161D)
+    val CarbonBlack = Color(0xFF000000)
+    val AnodizedSurface = Color(0xFF1C1C1E)
+    val MachinedElevated = Color(0xFF2C2C2E)
+    val MachinedHigh = Color(0xFF3A3A3C)
+    val HairlineBorder = Color(0x8C38383A)
+    val SubtleBorder = Color(0x4D38383A)
+    val GlassHud = Color(0xEB161618)
+    val GlassPill = Color(0xBF1C1C1E)
 
-    val OpticalAmber = Color(0xFFF5A623)
-    val AmberBright = Color(0xFFFFBE4F)
-    val AmberContainer = Color(0xFF2D200A)
-    val OnAmberContainer = Color(0xFFFFD896)
+    val WarmIvory = Color(0xFFF5F3EE)
+    val InkOnIvory = Color(0xFF111113)
 
-    val PrecisionCyan = Color(0xFF56B4E9)
-    val CyanContainer = Color(0xFF0F2535)
-    val OnCyanContainer = Color(0xFFBFE6FF)
+    val OpticalAmber = Color(0xFFFFD60A)
+    val AmberBright = Color(0xFFFFE047)
+    val AmberContainer = Color(0xFF3A3A3C)
+    val OnAmberContainer = Color(0xFFF5F5F7)
 
-    val BoneWhite = Color(0xFFF2F4F8)
-    val MutedSilver = Color(0xFF9EA7B6)
-    val DimEngraving = Color(0xFF6C7585)
-    val AlertRed = Color(0xFFFF6B6B)
-    val AlertRedContainer = Color(0xFF3A1416)
-    val LevelGreen = Color(0xFF6FCF97)
+    val PrecisionCyan = Color(0xFF64D2FF)
+    val CyanContainer = Color(0xFF162936)
+    val OnCyanContainer = Color(0xFFD0F0FF)
+
+    val BoneWhite = Color(0xFFF5F5F7)
+    val MutedSilver = Color(0xFF98989F)
+    val DimEngraving = Color(0xFF636366)
+    val AlertRed = Color(0xFFFF453A)
+    val AlertRedContainer = Color(0xFF3A1514)
+    val LevelGreen = Color(0xFF30D158)
 }
 
 private val OpticalInstrumentColorScheme = darkColorScheme(
-    primary = OpticalPalette.OpticalAmber,
-    onPrimary = Color(0xFF191104),
-    primaryContainer = OpticalPalette.AmberContainer,
-    onPrimaryContainer = OpticalPalette.OnAmberContainer,
-    secondary = OpticalPalette.PrecisionCyan,
-    onSecondary = Color(0xFF071722),
-    secondaryContainer = OpticalPalette.AmberContainer,
-    onSecondaryContainer = OpticalPalette.OnAmberContainer,
+    primary = OpticalPalette.WarmIvory,
+    onPrimary = OpticalPalette.InkOnIvory,
+    primaryContainer = OpticalPalette.MachinedHigh,
+    onPrimaryContainer = OpticalPalette.BoneWhite,
+    secondary = OpticalPalette.OpticalAmber,
+    onSecondary = Color(0xFF141100),
+    secondaryContainer = OpticalPalette.MachinedHigh,
+    onSecondaryContainer = OpticalPalette.BoneWhite,
     tertiary = OpticalPalette.LevelGreen,
     onTertiary = Color(0xFF062011),
     tertiaryContainer = Color(0xFF102E1D),
@@ -66,7 +71,7 @@ private val OpticalInstrumentColorScheme = darkColorScheme(
     surfaceContainerLow = OpticalPalette.AnodizedSurface,
     surfaceContainer = OpticalPalette.MachinedElevated,
     surfaceContainerHigh = OpticalPalette.MachinedHigh,
-    surfaceContainerHighest = Color(0xFF2A313E),
+    surfaceContainerHighest = Color(0xFF48484A),
     outline = OpticalPalette.HairlineBorder,
     outlineVariant = OpticalPalette.SubtleBorder,
     error = OpticalPalette.AlertRed,

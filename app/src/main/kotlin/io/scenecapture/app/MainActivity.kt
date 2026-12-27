@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -195,11 +196,11 @@ private fun SceneCaptureApp(container: AppContainer) {
 
     val compactNav = LocalConfiguration.current.fontScale >= 1.35f
     val navItemColors = NavigationBarItemDefaults.colors(
-        selectedIconColor = OpticalPalette.OpticalAmber,
-        selectedTextColor = OpticalPalette.OpticalAmber,
-        indicatorColor = OpticalPalette.AmberContainer,
-        unselectedIconColor = OpticalPalette.MutedSilver,
-        unselectedTextColor = OpticalPalette.MutedSilver,
+        selectedIconColor = OpticalPalette.BoneWhite,
+        selectedTextColor = OpticalPalette.BoneWhite,
+        indicatorColor = Color.Transparent,
+        unselectedIconColor = OpticalPalette.DimEngraving,
+        unselectedTextColor = OpticalPalette.DimEngraving,
     )
 
     val currentLoadedPrefs = loadedPrefs
@@ -237,7 +238,7 @@ private fun SceneCaptureApp(container: AppContainer) {
             },
             bottomBar = {
                 NavigationBar(
-                    containerColor = OpticalPalette.AnodizedSurface,
+                    containerColor = Color(0xFF0C0C0E),
                     tonalElevation = 0.dp,
                 ) {
                     NavigationBarItem(

@@ -31,3 +31,6 @@ app/build/generated/assets/
 .vscode/
 Thumbs.db
 desktop.ini
+
+# Local unslop-anything design audit state
+.unslop-anything/

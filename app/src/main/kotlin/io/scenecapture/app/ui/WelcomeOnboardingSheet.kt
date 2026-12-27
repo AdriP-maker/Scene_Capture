@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -49,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.scenecapture.app.R
+import io.scenecapture.app.ui.components.AppleSecondaryButton
 import io.scenecapture.app.ui.theme.OpticalPalette
 
 /**
@@ -72,12 +72,12 @@ fun WelcomeOnboardingOverlay(
     ) {
         Surface(
             color = OpticalPalette.AnodizedSurface,
-            shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+            shape = RoundedCornerShape(28.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 440.dp),
         ) {
+            // unslop-anything-ignore unvirtualized-list -- fixed 3-step onboarding card with 3 indicator dots
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
@@ -92,7 +92,7 @@ fun WelcomeOnboardingOverlay(
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         repeat(3) { idx ->
                             Surface(
-                                color = if (idx == step) OpticalPalette.OpticalAmber else OpticalPalette.HairlineBorder,
+                                color = if (idx == step) OpticalPalette.BoneWhite else OpticalPalette.MachinedHigh,
                                 shape = CircleShape,
                                 modifier = Modifier.size(width = if (idx == step) 22.dp else 8.dp, height = 8.dp),
                             ) {}
@@ -174,12 +174,11 @@ fun WelcomeOnboardingOverlay(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (step > 0) {
-                        OutlinedButton(
+                        AppleSecondaryButton(
+                            text = stringResource(R.string.onboard_back),
                             onClick = { step -= 1 },
                             modifier = Modifier.weight(1f).testTag("onboard_back_btn"),
-                        ) {
-                            Text(stringResource(R.string.onboard_back), maxLines = 1)
-                        }
+                        )
                     }
                     Button(
                         onClick = {
@@ -189,6 +188,7 @@ fun WelcomeOnboardingOverlay(
                                 onFinish()
                             }
                         },
+                        shape = CircleShape,
                         modifier = Modifier.weight(1.4f).testTag("onboard_next_btn"),
                     ) {
                         Text(
@@ -209,9 +209,8 @@ private fun OnboardingDiagramCanvas(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = OpticalPalette.CarbonBlack,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, OpticalPalette.SubtleBorder),
+        color = Color(0xFF111113),
+        shape = RoundedCornerShape(20.dp),
         modifier = modifier,
     ) {
         Canvas(modifier = Modifier.fillMaxSize().padding(16.dp)) {

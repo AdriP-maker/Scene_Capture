@@ -1,6 +1,8 @@
 package io.scenecapture.app
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -8,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
@@ -91,14 +94,16 @@ class SceneCaptureUiSmokeTest {
 
         composeRule.onNodeWithText("+ ${str(R.string.gear_new_lens)}").performScrollTo().performClick()
         composeRule.onNodeWithText(str(R.string.action_save)).performClick()
+        composeRule.waitForIdle()
 
-        composeRule.waitUntil(timeoutMillis = 8_000) {
-            composeRule.onAllNodesWithText("Helios 44-2", substring = true)
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithText("Helios 44-2", substring = true).performScrollTo().assertIsDisplayed()
+        // LazyColumn virtualiza filas fuera de pantalla: desplazarse al lente recién creado
+        composeRule.onNodeWithTag("gear_lazy_list")
+            .performScrollToNode(hasText("Helios 44-2", substring = true))
+        composeRule.onNodeWithText("Helios 44-2", substring = true).assertIsDisplayed()
 
-        composeRule.onNodeWithTag(deleteTag).performScrollTo().performClick()
+        composeRule.onNodeWithTag("gear_lazy_list")
+            .performScrollToNode(hasTestTag(deleteTag))
+        composeRule.onNodeWithTag(deleteTag).performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
             composeRule.onAllNodesWithTag(deleteTag).fetchSemanticsNodes().isEmpty() &&
                 composeRule.onAllNodesWithText("Helios 44-2", substring = true)
