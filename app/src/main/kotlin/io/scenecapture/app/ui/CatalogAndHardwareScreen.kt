@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.scenecapture.app.BuildConfig
 import io.scenecapture.app.R
@@ -144,13 +145,23 @@ fun CatalogAndHardwareScreen(
                 onClick = { exportLauncher.launch("scene-capture-backup.scbundle.json") },
                 modifier = Modifier.weight(1f),
             ) {
-                Text(stringResource(R.string.action_export_bundle))
+                Text(
+                    stringResource(R.string.action_export_bundle),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             OutlinedButton(
                 onClick = { importLauncher.launch(arrayOf("application/json", "text/plain")) },
                 modifier = Modifier.weight(1f),
             ) {
-                Text(stringResource(R.string.action_import_bundle))
+                Text(
+                    stringResource(R.string.action_import_bundle),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
 
@@ -170,7 +181,7 @@ fun CatalogAndHardwareScreen(
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(kit.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            Text("Cuerpo: ${kit.camera}", style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.gear_body_label, kit.camera), style = MaterialTheme.typography.bodySmall)
                             Text(
                                 stringResource(R.string.gear_lenses_list, kit.lenses.joinToString(", ")),
                                 style = MaterialTheme.typography.bodySmall,

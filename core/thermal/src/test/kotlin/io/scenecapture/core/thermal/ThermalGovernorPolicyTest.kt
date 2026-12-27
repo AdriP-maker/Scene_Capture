@@ -14,12 +14,14 @@ class ThermalGovernorPolicyTest {
         assertEquals(ThermalLevel.NOMINAL, nominal.level)
         assertEquals(30, nominal.targetFpsMax)
         assertTrue(nominal.allowGpuOverlays)
+        assertTrue(nominal.allowBokehPreview)
         assertEquals(5, nominal.analysisMaxFps)
         assertFalse(nominal.pauseCamera)
 
         val light = policy.evaluate(ThermalLevel.LIGHT, thermalHeadroom = null, powerSaveActive = false, nowMs = 500L)
         assertEquals(ThermalLevel.LIGHT, light.level)
         assertTrue(light.allowGpuOverlays)
+        assertTrue(light.allowBokehPreview)
         assertEquals(3, light.analysisMaxFps)
 
         val moderate = policy.evaluate(ThermalLevel.MODERATE, thermalHeadroom = null, powerSaveActive = false, nowMs = 1_000L)
@@ -27,17 +29,20 @@ class ThermalGovernorPolicyTest {
         assertEquals(24, moderate.targetFpsMax)
         assertEquals(1280, moderate.maxPreviewWidth)
         assertTrue(moderate.allowGpuOverlays)
+        assertTrue(moderate.allowBokehPreview)
         assertEquals(2, moderate.analysisMaxFps)
 
         val severe = policy.evaluate(ThermalLevel.SEVERE, thermalHeadroom = null, powerSaveActive = false, nowMs = 1_500L)
         assertEquals(ThermalLevel.SEVERE, severe.level)
         assertFalse(severe.allowGpuOverlays)
+        assertFalse(severe.allowBokehPreview)
         assertEquals(0, severe.analysisMaxFps)
         assertFalse(severe.pauseCamera)
 
         val critical = policy.evaluate(ThermalLevel.CRITICAL, thermalHeadroom = null, powerSaveActive = false, nowMs = 2_000L)
         assertEquals(ThermalLevel.CRITICAL, critical.level)
         assertFalse(critical.allowGpuOverlays)
+        assertFalse(critical.allowBokehPreview)
         assertEquals(0, critical.analysisMaxFps)
         assertTrue(critical.pauseCamera)
 
@@ -63,7 +68,12 @@ class ThermalGovernorPolicyTest {
         assertEquals(24, budget.targetFpsMax)
         assertTrue(budget.powerSaveActive)
         assertTrue(budget.allowGpuOverlays)
+        assertTrue(budget.allowBokehPreview)
         assertEquals(2, budget.analysisMaxFps)
         assertFalse(budget.pauseCamera)
+
+        val moderatePowerSave = ThermalBudget.forLevel(ThermalLevel.MODERATE, powerSaveActive = true)
+        assertTrue(moderatePowerSave.allowGpuOverlays)
+        assertFalse(moderatePowerSave.allowBokehPreview)
     }
 }

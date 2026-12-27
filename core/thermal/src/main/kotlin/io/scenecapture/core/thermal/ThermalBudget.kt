@@ -23,6 +23,7 @@ data class ThermalBudget(
     val powerSaveActive: Boolean = false,
     val allowGpuOverlays: Boolean = true,
     val analysisMaxFps: Int = 5,
+    val allowBokehPreview: Boolean = true,
 ) {
     companion object {
         fun forLevel(level: ThermalLevel, powerSaveActive: Boolean = false): ThermalBudget {
@@ -31,6 +32,8 @@ data class ThermalBudget(
             } else {
                 level
             }
+            val allowBokeh = level.severity < ThermalLevel.MODERATE.severity ||
+                (level == ThermalLevel.MODERATE && !powerSaveActive)
             return when (effectiveLevel) {
                 ThermalLevel.NOMINAL -> ThermalBudget(
                     level = level,
@@ -43,6 +46,7 @@ data class ThermalBudget(
                     powerSaveActive = powerSaveActive,
                     allowGpuOverlays = true,
                     analysisMaxFps = 5,
+                    allowBokehPreview = allowBokeh,
                 )
 
                 ThermalLevel.LIGHT -> ThermalBudget(
@@ -56,6 +60,7 @@ data class ThermalBudget(
                     powerSaveActive = powerSaveActive,
                     allowGpuOverlays = true,
                     analysisMaxFps = 3,
+                    allowBokehPreview = allowBokeh,
                 )
 
                 ThermalLevel.MODERATE -> ThermalBudget(
@@ -69,6 +74,7 @@ data class ThermalBudget(
                     powerSaveActive = powerSaveActive,
                     allowGpuOverlays = true,
                     analysisMaxFps = 2,
+                    allowBokehPreview = allowBokeh,
                 )
 
                 ThermalLevel.SEVERE -> ThermalBudget(
@@ -82,6 +88,7 @@ data class ThermalBudget(
                     powerSaveActive = powerSaveActive,
                     allowGpuOverlays = false,
                     analysisMaxFps = 0,
+                    allowBokehPreview = allowBokeh,
                 )
 
                 ThermalLevel.CRITICAL -> ThermalBudget(
@@ -95,6 +102,7 @@ data class ThermalBudget(
                     powerSaveActive = powerSaveActive,
                     allowGpuOverlays = false,
                     analysisMaxFps = 0,
+                    allowBokehPreview = allowBokeh,
                 )
             }
         }

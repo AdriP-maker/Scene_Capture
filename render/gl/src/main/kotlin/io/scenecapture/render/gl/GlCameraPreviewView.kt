@@ -41,6 +41,27 @@ class GlCameraPreviewView(
         }
     }
 
+    fun setBokehParams(
+        blurStrength: Float,
+        anamorphicScaleX: Float,
+        focusCenterX: Float,
+        focusCenterY: Float,
+        focusRadiusX: Float,
+        focusRadiusY: Float,
+    ) {
+        renderer.setBokehParams(
+            blurStrength = blurStrength,
+            anamorphicScaleX = anamorphicScaleX,
+            focusCenterX = focusCenterX,
+            focusCenterY = focusCenterY,
+            focusRadiusX = focusRadiusX,
+            focusRadiusY = focusRadiusY,
+        )
+        if (renderer.shaderMode == ViewfinderShaderMode.BOKEH_PREVIEW) {
+            requestRender()
+        }
+    }
+
     fun updateBufferSize(width: Int, height: Int) {
         renderer.updateBufferSize(width, height)
     }

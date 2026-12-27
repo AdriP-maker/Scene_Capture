@@ -10,8 +10,8 @@
     <string name="action_grant_camera">Conceder cámara</string>
     <string name="action_refresh">Actualizar</string>
     <string name="action_resume_camera">Reanudar cámara</string>
-    <string name="action_export_bundle">Exportar .scbundle</string>
-    <string name="action_import_bundle">Importar .scbundle</string>
+    <string name="action_export_bundle">Exportar</string>
+    <string name="action_import_bundle">Importar</string>
     <string name="action_cancel">Cancelar</string>
     <string name="action_save">Guardar</string>
     <string name="action_delete">Eliminar</string>
@@ -124,6 +124,9 @@
     <string name="visor_shader_peaking">Peaking</string>
     <string name="visor_shader_zebras">Zebras</string>
     <string name="visor_shader_false_color">False Color</string>
+    <string name="visor_shader_bokeh">Bokeh</string>
+    <string name="visor_bokeh_pill">Bokeh · Disco %1$s mm · f/%2$s · Toca para enfocar</string>
+    <string name="visor_thermal_bokeh_paused">Bokeh pausado por temperatura</string>
     <string name="visor_ire_legend">IRE: violeta &lt;5% · azul 5–12% · verde 18% · rosa piel · amarillo 90% · rojo &gt;95%</string>
     <string name="visor_scene_assist_toggle">Análisis de escena en vivo</string>
     <string name="visor_scene_analyzing">Analizando escena e histograma…</string>
@@ -162,6 +165,7 @@
     <string name="meter_target_iso_label">ISO objetivo: %1$d</string>
     <string name="meter_target_shutter_label">Velocidad objetivo: %1$s</string>
     <string name="gear_lenses_list">Lentes: %1$s</string>
+    <string name="gear_body_label">Cuerpo: %1$s</string>
     <string name="gear_hw_physical_focal">Focal física</string>
     <string name="gear_hw_standard">Estándar</string>
     <string name="gear_field_max_f">f/ máx</string>

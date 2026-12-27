@@ -34,6 +34,24 @@ class CameraGlRenderer(
     var zebraThreshold: Float = 0.95f
 
     @Volatile
+    private var bokehStrength: Float = 0f
+
+    @Volatile
+    private var anamorphicScaleX: Float = 1f
+
+    @Volatile
+    private var focusCenterX: Float = 0.5f
+
+    @Volatile
+    private var focusCenterY: Float = 0.5f
+
+    @Volatile
+    private var focusRadiusX: Float = 0.25f
+
+    @Volatile
+    private var focusRadiusY: Float = 0.25f
+
+    @Volatile
     private var texWidth: Int = 1280
 
     @Volatile
@@ -51,6 +69,10 @@ class CameraGlRenderer(
     private var uPeakingLoc = -1
     private var uZebraLoc = -1
     private var uTextureLoc = -1
+    private var uBokehStrengthLoc = -1
+    private var uAnamorphicScaleXLoc = -1
+    private var uFocusCenterLoc = -1
+    private var uFocusRadiiLoc = -1
 
     private val quadVertices: FloatBuffer = ByteBuffer
         .allocateDirect(QUAD_COORDS.size * 4)
@@ -73,6 +95,22 @@ class CameraGlRenderer(
         surfaceTexture?.setDefaultBufferSize(width, height)
     }
 
+    fun setBokehParams(
+        blurStrength: Float,
+        anamorphicScaleX: Float,
+        focusCenterX: Float,
+        focusCenterY: Float,
+        focusRadiusX: Float,
+        focusRadiusY: Float,
+    ) {
+        this.bokehStrength = blurStrength.coerceIn(0f, 1f)
+        this.anamorphicScaleX = anamorphicScaleX.coerceIn(0.5f, 1f)
+        this.focusCenterX = focusCenterX.coerceIn(0f, 1f)
+        this.focusCenterY = focusCenterY.coerceIn(0f, 1f)
+        this.focusRadiusX = focusRadiusX.coerceIn(0.05f, 0.9f)
+        this.focusRadiusY = focusRadiusY.coerceIn(0.05f, 0.9f)
+    }
+
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES30.glClearColor(0.04f, 0.05f, 0.06f, 1.0f)
 
@@ -88,6 +126,10 @@ class CameraGlRenderer(
         uPeakingLoc = GLES30.glGetUniformLocation(programId, "uPeakingThreshold")
         uZebraLoc = GLES30.glGetUniformLocation(programId, "uZebraThreshold")
         uTextureLoc = GLES30.glGetUniformLocation(programId, "uTexture")
+        uBokehStrengthLoc = GLES30.glGetUniformLocation(programId, "uBokehStrength")
+        uAnamorphicScaleXLoc = GLES30.glGetUniformLocation(programId, "uAnamorphicScaleX")
+        uFocusCenterLoc = GLES30.glGetUniformLocation(programId, "uFocusCenter")
+        uFocusRadiiLoc = GLES30.glGetUniformLocation(programId, "uFocusRadii")
 
         val texIds = IntArray(1)
         GLES30.glGenTextures(1, texIds, 0)
@@ -128,6 +170,10 @@ class CameraGlRenderer(
         GLES30.glUniform2f(uTexSizeLoc, texWidth.toFloat(), texHeight.toFloat())
         GLES30.glUniform1f(uPeakingLoc, peakingThreshold)
         GLES30.glUniform1f(uZebraLoc, zebraThreshold)
+        GLES30.glUniform1f(uBokehStrengthLoc, bokehStrength)
+        GLES30.glUniform1f(uAnamorphicScaleXLoc, anamorphicScaleX)
+        GLES30.glUniform2f(uFocusCenterLoc, focusCenterX, focusCenterY)
+        GLES30.glUniform2f(uFocusRadiiLoc, focusRadiusX, focusRadiusY)
 
         quadVertices.position(0)
         GLES30.glEnableVertexAttribArray(0)

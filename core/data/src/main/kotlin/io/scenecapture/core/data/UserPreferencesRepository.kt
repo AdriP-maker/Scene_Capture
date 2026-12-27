@@ -42,6 +42,7 @@ enum class ViewfinderOverlayMode {
     FOCUS_PEAKING,
     ZEBRAS,
     FALSE_COLOR,
+    BOKEH_PREVIEW,
 }
 
 data class UserPreferences(

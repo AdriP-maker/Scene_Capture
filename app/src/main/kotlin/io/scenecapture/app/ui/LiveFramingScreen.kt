@@ -11,6 +11,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -81,6 +83,7 @@ import io.scenecapture.core.data.ViewfinderOverlayMode
 import io.scenecapture.core.exposure.CameraExposureLimits
 import io.scenecapture.core.exposure.ExposureMode
 import io.scenecapture.core.exposure.ExposureSolver
+import io.scenecapture.core.optics.BokehPhysics
 import io.scenecapture.core.optics.CircleOfConfusion
 import io.scenecapture.core.optics.Diffraction
 import io.scenecapture.core.optics.Dof
@@ -132,6 +135,7 @@ fun LiveFramingScreen(
     modifier: Modifier = Modifier,
 ) {
     var controlsExpanded by remember { mutableStateOf(false) }
+    var tapFocusNorm by remember { mutableStateOf<Offset?>(null) }
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val displayRotationDeg = remember(configuration.orientation) { context.getDisplayRotationDeg() }
@@ -188,14 +192,47 @@ fun LiveFramingScreen(
     val relRotation = ((selectedSensorOrientation - displayRotationDeg) % 360 + 360) % 360
     val swapsHwAxes = relRotation == 90 || relRotation == 270
 
-    val effectiveOverlayMode = if (thermalBudget.allowGpuOverlays) {
-        prefs.overlayMode
-    } else {
-        ViewfinderOverlayMode.OFF
+    val bokehThrottled = prefs.overlayMode == ViewfinderOverlayMode.BOKEH_PREVIEW && !thermalBudget.allowBokehPreview
+    val effectiveOverlayMode = when {
+        !thermalBudget.allowGpuOverlays -> ViewfinderOverlayMode.OFF
+        bokehThrottled -> ViewfinderOverlayMode.OFF
+        else -> prefs.overlayMode
     }
     val effectiveSceneAssist = prefs.sceneAssistEnabled && thermalBudget.analysisMaxFps > 0
     val assistThrottled = (prefs.overlayMode != ViewfinderOverlayMode.OFF && !thermalBudget.allowGpuOverlays) ||
         (prefs.sceneAssistEnabled && thermalBudget.analysisMaxFps == 0)
+    val activeSubjectRoi = if (effectiveSceneAssist) sceneAnalysis?.subjectRoi else null
+    val focusCenterX = tapFocusNorm?.x
+        ?: activeSubjectRoi?.let { (it.left + it.right) * 0.5f }
+        ?: 0.5f
+    val focusCenterY = tapFocusNorm?.y
+        ?: activeSubjectRoi?.let { (it.top + it.bottom) * 0.5f }
+        ?: 0.5f
+    val bokehParams = remember(
+        effectiveOptics.focalMm,
+        effectiveOptics.aperture,
+        sensorW,
+        cocMm,
+        focusDistanceM,
+        entry.lens.anamorphicSqueeze,
+        focusCenterX,
+        focusCenterY,
+        tapFocusNorm,
+        activeSubjectRoi,
+    ) {
+        BokehPhysics.compute(
+            focalMm = effectiveOptics.focalMm,
+            aperture = effectiveOptics.aperture,
+            sensorWidthMm = sensorW,
+            cocMm = cocMm,
+            focusDistanceM = focusDistanceM,
+            anamorphicSqueeze = entry.lens.anamorphicSqueeze,
+            focusCenterX = focusCenterX,
+            focusCenterY = focusCenterY,
+            roiWidthNorm = if (tapFocusNorm == null) activeSubjectRoi?.let { it.right - it.left } else null,
+            roiHeightNorm = if (tapFocusNorm == null) activeSubjectRoi?.let { it.bottom - it.top } else null,
+        )
+    }
 
     LaunchedEffect(effectiveSceneAssist, relRotation, isResumed, hasCameraPermission) {
         cameraController.setSceneAnalysisEnabled(
@@ -291,7 +328,19 @@ fun LiveFramingScreen(
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
-                .aspectRatio(uprightAspect, matchHeightConstraintsFirst = matchHeightFirst),
+                .aspectRatio(uprightAspect, matchHeightConstraintsFirst = matchHeightFirst)
+                .pointerInput(effectiveOverlayMode) {
+                    if (effectiveOverlayMode == ViewfinderOverlayMode.BOKEH_PREVIEW) {
+                        detectTapGestures { offset ->
+                            val w = size.width.toFloat().coerceAtLeast(1f)
+                            val h = size.height.toFloat().coerceAtLeast(1f)
+                            tapFocusNorm = Offset(
+                                x = (offset.x / w).coerceIn(0.05f, 0.95f),
+                                y = (offset.y / h).coerceIn(0.05f, 0.95f),
+                            )
+                        }
+                    }
+                },
         ) {
             if (hasCameraPermission && selectedLensInfo != null && !thermalBudget.pauseCamera) {
                 if (effectiveOverlayMode == ViewfinderOverlayMode.OFF) {
@@ -349,11 +398,27 @@ fun LiveFramingScreen(
                                 }
                             }
                             view.setShaderMode(shaderMode)
+                            view.setBokehParams(
+                                blurStrength = bokehParams.blurStrength,
+                                anamorphicScaleX = bokehParams.anamorphicScaleX,
+                                focusCenterX = bokehParams.focusCenterX,
+                                focusCenterY = bokehParams.focusCenterY,
+                                focusRadiusX = bokehParams.focusRadiusX,
+                                focusRadiusY = bokehParams.focusRadiusY,
+                            )
                             glViewRef = view
                             view
                         },
                         update = { view ->
                             view.setShaderMode(shaderMode)
+                            view.setBokehParams(
+                                blurStrength = bokehParams.blurStrength,
+                                anamorphicScaleX = bokehParams.anamorphicScaleX,
+                                focusCenterX = bokehParams.focusCenterX,
+                                focusCenterY = bokehParams.focusCenterY,
+                                focusRadiusX = bokehParams.focusRadiusX,
+                                focusRadiusY = bokehParams.focusRadiusY,
+                            )
                         },
                     )
                     DisposableEffect(Unit) {
@@ -379,7 +444,12 @@ fun LiveFramingScreen(
                 showHorizonLevel = hasCameraPermission && !thermalBudget.pauseCamera,
                 levelReading = levelReading,
                 lockIntact = lockIntact,
-                subjectRoi = if (effectiveSceneAssist) sceneAnalysis?.subjectRoi else null,
+                subjectRoi = activeSubjectRoi,
+                bokehFocusTarget = if (effectiveOverlayMode == ViewfinderOverlayMode.BOKEH_PREVIEW) {
+                    Offset(bokehParams.focusCenterX, bokehParams.focusCenterY)
+                } else {
+                    null
+                },
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -537,6 +607,33 @@ fun LiveFramingScreen(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
+            }
+
+            if (effectiveOverlayMode == ViewfinderOverlayMode.BOKEH_PREVIEW) {
+                Surface(
+                    color = Color(0xCC111317),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.testTag("visor_bokeh_pill"),
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.visor_bokeh_pill,
+                            ltrIsolate(fmt(bokehParams.blurDiskMm, 2)),
+                            ltrIsolate(fmt(effectiveOptics.aperture, 1)),
+                        ),
+                        color = Color(0xFFF5A623),
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            if (bokehThrottled && thermalBudget.allowGpuOverlays) {
+                StatusPill(
+                    text = stringResource(R.string.visor_thermal_bokeh_paused),
+                    bg = Color(0xDD5A3B00),
+                    fg = Color(0xFFFFE082),
+                )
             }
 
             if (assistThrottled) {
@@ -761,6 +858,7 @@ fun LiveFramingScreen(
                                 Triple(ViewfinderOverlayMode.FOCUS_PEAKING, R.string.visor_shader_peaking, "visor_shader_peaking"),
                                 Triple(ViewfinderOverlayMode.ZEBRAS, R.string.visor_shader_zebras, "visor_shader_zebras"),
                                 Triple(ViewfinderOverlayMode.FALSE_COLOR, R.string.visor_shader_false_color, "visor_shader_false_color"),
+                                Triple(ViewfinderOverlayMode.BOKEH_PREVIEW, R.string.visor_shader_bokeh, "visor_shader_bokeh"),
                             )
                             gpuModes.forEach { (mode, labelRes, tag) ->
                                 FilterChip(
@@ -848,6 +946,7 @@ private fun FramingOverlayCanvas(
     levelReading: LevelReading,
     lockIntact: Boolean,
     subjectRoi: SubjectRoi?,
+    bokehFocusTarget: Offset?,
     modifier: Modifier = Modifier,
 ) {
     Canvas(modifier = modifier) {
@@ -979,6 +1078,21 @@ private fun FramingOverlayCanvas(
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)),
                 ),
             )
+        }
+
+        // Retícula objetivo de foco táctil para simulación de Bokeh
+        if (bokehFocusTarget != null) {
+            val cx = bokehFocusTarget.x * w
+            val cy = bokehFocusTarget.y * h
+            val radius = minOf(w, h) * 0.065f
+            drawCircle(
+                color = Color(0xEEF5A623),
+                radius = radius,
+                center = Offset(cx, cy),
+                style = Stroke(width = 3f),
+            )
+            drawLine(Color(0xEEF5A623), Offset(cx - 10f, cy), Offset(cx + 10f, cy), 2f)
+            drawLine(Color(0xEEF5A623), Offset(cx, cy - 10f), Offset(cx, cy + 10f), 2f)
         }
 
         // Nivel electrónico central (solo cuando el feed activo no tiene botón central)
@@ -1129,4 +1243,5 @@ private fun ViewfinderOverlayMode.toShaderMode(): ViewfinderShaderMode = when (t
     ViewfinderOverlayMode.FOCUS_PEAKING -> ViewfinderShaderMode.FOCUS_PEAKING
     ViewfinderOverlayMode.ZEBRAS -> ViewfinderShaderMode.ZEBRAS
     ViewfinderOverlayMode.FALSE_COLOR -> ViewfinderShaderMode.FALSE_COLOR
+    ViewfinderOverlayMode.BOKEH_PREVIEW -> ViewfinderShaderMode.BOKEH_PREVIEW
 }

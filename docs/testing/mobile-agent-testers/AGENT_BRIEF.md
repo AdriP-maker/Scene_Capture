@@ -37,7 +37,7 @@ Android
    - Expand `▲ Controles` / `▲ Controls`.
    - Switch `Encuadre` / `Frame` (`Horizontal`, `Vertical`, `Según giro` / `Auto-rotate`), composition guides, aspect masks (`2.39:1`, `4:5`), and safe zones.
    - Slide focal length (`18 mm → 45 mm`): confirm dragging from the left edge does NOT trigger Android Back navigation and max aperture changes (`f/4.5 → f/6.3`).
-   - Test `GPU` modes (`Peaking`, `Zebras`, `False Color` — confirm IRE legend appears, then return to `Normal` / `Off`).
+   - Test `GPU` modes (`Peaking`, `Zebras`, `False Color` — confirm IRE legend appears, `Bokeh` — confirm the `Bokeh` blur pill appears and tapping the viewfinder moves the amber focus ring, then return to `Normal` / `Off`).
    - Toggle `Análisis de escena en vivo` / `Live scene analysis` and confirm the histogram/lighting card appears (with camera granted or analyzing placeholder).
 3. **Optics calculator (`Óptica` / `Optics`):**
    - Toggle CoC criterion (`Estándar` / `Zeiss`) and confirm `H`, `Dn`, and `Df` update.
@@ -48,7 +48,7 @@ Android
    - Confirm the screen honestly reports missing `CAMERA` permission instead of silently faking live `EV100 12.0`.
    - If `Sol y Hora Dorada` / `Sun & Golden Hour` is present (v0.2.0+), test city presets and day offsets.
 5. **Local gear CRUD & persistence (`Equipo` / `Gear`):**
-   - Create a custom lens (`+ Nuevo lente` / `+ New lens`, e.g., Helios 44-2), verify `[LOCAL]` badge, check `Hardware` sub-tab thermal/API info, and delete the test lens cleanly.
+   - Create a custom lens (`+ Nuevo lente` / `+ New lens`, e.g., Helios 44-2), verify `[LOCAL]` badge, confirm `Exportar`/`Importar` (`Export`/`Import`) buttons stay on one single line without mid-word wrapping, check `Hardware` sub-tab thermal/API info, and delete the test lens cleanly.
 6. **Layout, Accessibility & RTL:**
    - At `font_scale = 2.0`: `▲ Controles` stays on one horizontal line, HUD metrics reflow without colliding with top pills, `NavigationBar` stays aligned (`Visor / Óptica / Luz / Equipo` or `Viewfinder / Optics / Meter / Gear`), and dialog buttons are reachable by scrolling.
    - On RTL (`ar-SA`): verify mirrored layout integrity and readable fallback strings.

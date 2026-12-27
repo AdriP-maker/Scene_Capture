@@ -6,6 +6,7 @@ enum class ViewfinderShaderMode(val shaderId: Int) {
     FOCUS_PEAKING(1),
     ZEBRAS(2),
     FALSE_COLOR(3),
+    BOKEH_PREVIEW(4),
 }
 
 /**
@@ -14,6 +15,7 @@ enum class ViewfinderShaderMode(val shaderId: Int) {
  * - `1` (`FOCUS_PEAKING`): filtro Sobel 3×3 sobre luminancia con realce verde brillante
  * - `2` (`ZEBRAS`): tramado diagonal en altas luces ≥ `uZebraThreshold` (95 % IRE)
  * - `3` (`FALSE_COLOR`): bandas broadcast de exposición IRE (sombras → piel → altas luces)
+ * - `4` (`BOKEH_PREVIEW`): disco de desenfoque Vogel spiral de 16 muestras ponderado por altas luces
  */
 object ViewfinderShaderSources {
     val VERTEX_SHADER: String = """
@@ -22,10 +24,12 @@ object ViewfinderShaderSources {
         layout(location = 1) in vec2 aTexCoord;
         uniform mat4 uTexMatrix;
         out vec2 vTexCoord;
+        out vec2 vScreenCoord;
         void main() {
             gl_Position = vec4(aPosition, 0.0, 1.0);
             vec4 transformed = uTexMatrix * vec4(aTexCoord, 0.0, 1.0);
             vTexCoord = transformed.xy;
+            vScreenCoord = vec2(aTexCoord.x, 1.0 - aTexCoord.y);
         }
     """.trimIndent()
 
@@ -39,8 +43,13 @@ object ViewfinderShaderSources {
         uniform vec2 uTexSize;
         uniform float uPeakingThreshold;
         uniform float uZebraThreshold;
+        uniform float uBokehStrength;
+        uniform float uAnamorphicScaleX;
+        uniform vec2 uFocusCenter;
+        uniform vec2 uFocusRadii;
 
         in vec2 vTexCoord;
+        in vec2 vScreenCoord;
         out vec4 fragColor;
 
         float lumaOf(vec3 rgb) {
@@ -92,28 +101,67 @@ object ViewfinderShaderSources {
                 return;
             }
 
-            // uMode == 3: Broadcast False Color IRE bands
-            vec3 fc;
-            if (y < 0.05) {
-                fc = vec3(0.45, 0.0, 0.75);        // Subexpuesto extremo (<5% IRE)
-            } else if (y < 0.12) {
-                fc = vec3(0.08, 0.25, 0.95);       // Sombras profundas (5-12% IRE)
-            } else if (y < 0.42) {
-                fc = vec3(y);                      // Tonos medios oscuros en gris
-            } else if (y < 0.50) {
-                fc = vec3(0.10, 0.82, 0.32);       // Gris medio 18% (42-50% IRE)
-            } else if (y < 0.65) {
-                fc = vec3(y);                      // Tonos medios en gris
-            } else if (y < 0.75) {
-                fc = vec3(1.0, 0.52, 0.75);        // Piel clara (65-75% IRE)
-            } else if (y < 0.90) {
-                fc = vec3(y);                      // Altas luces en gris
-            } else if (y < 0.95) {
-                fc = vec3(1.0, 0.92, 0.12);        // Cerca de recorte (90-95% IRE)
-            } else {
-                fc = vec3(1.0, 0.08, 0.08);        // Recorte (>95% IRE)
+            if (uMode == 3) {
+                // Broadcast False Color IRE bands
+                vec3 fc;
+                if (y < 0.05) {
+                    fc = vec3(0.45, 0.0, 0.75);        // Subexpuesto extremo (<5% IRE)
+                } else if (y < 0.12) {
+                    fc = vec3(0.08, 0.25, 0.95);       // Sombras profundas (5-12% IRE)
+                } else if (y < 0.42) {
+                    fc = vec3(y);                      // Tonos medios oscuros en gris
+                } else if (y < 0.50) {
+                    fc = vec3(0.10, 0.82, 0.32);       // Gris medio 18% (42-50% IRE)
+                } else if (y < 0.65) {
+                    fc = vec3(y);                      // Tonos medios en gris
+                } else if (y < 0.75) {
+                    fc = vec3(1.0, 0.52, 0.75);        // Piel clara (65-75% IRE)
+                } else if (y < 0.90) {
+                    fc = vec3(y);                      // Altas luces en gris
+                } else if (y < 0.95) {
+                    fc = vec3(1.0, 0.92, 0.12);        // Cerca de recorte (90-95% IRE)
+                } else {
+                    fc = vec3(1.0, 0.08, 0.08);        // Recorte (>95% IRE)
+                }
+                fragColor = vec4(fc, 1.0);
+                return;
             }
-            fragColor = vec4(fc, 1.0);
+
+            if (uMode == 4) {
+                vec2 delta = (vScreenCoord - uFocusCenter) / max(uFocusRadii, vec2(0.05));
+                float dist = length(delta);
+                float mask = smoothstep(0.65, 1.65, dist);
+                float blurAmt = uBokehStrength * mask;
+                if (blurAmt < 0.01) {
+                    fragColor = vec4(color, 1.0);
+                    return;
+                }
+                vec2 texel = 1.0 / max(uTexSize, vec2(1.0));
+                float radiusPx = mix(0.0, 16.0, blurAmt);
+                vec2 stepScale = texel * radiusPx * vec2(uAnamorphicScaleX, 1.0);
+
+                float y0 = max(y, 0.0);
+                float w0 = 1.0 + 2.5 * (y0 * y0 * y0);
+                vec3 acc = color * w0;
+                float totalW = w0;
+                const float GOLDEN_ANGLE = 2.39996323;
+                for (int i = 1; i <= 16; i++) {
+                    float fi = float(i);
+                    float r = sqrt(fi / 16.0);
+                    float theta = fi * GOLDEN_ANGLE;
+                    vec2 offset = vec2(cos(theta), sin(theta)) * r * stepScale;
+                    vec2 sc = clamp(vTexCoord + offset, vec2(0.0), vec2(1.0));
+                    vec3 s = texture(uTexture, sc).rgb;
+                    float sl = max(lumaOf(s), 0.0);
+                    float w = 1.0 + 2.5 * (sl * sl * sl);
+                    acc += s * w;
+                    totalW += w;
+                }
+                fragColor = vec4(acc / max(totalW, 0.001), 1.0);
+                return;
+            }
+
+            fragColor = vec4(color, 1.0);
         }
     """.trimIndent()
 }

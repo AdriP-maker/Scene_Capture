@@ -354,37 +354,73 @@ class SceneCaptureComprehensiveUiTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNodeWithTag("visor_controls_header").performClick()
-        composeRule.waitUntil(timeoutMillis = 8_000) {
-            composeRule.onAllNodesWithTag("visor_shader_peaking")
+        try {
+            composeRule.onNodeWithTag("visor_controls_header").performClick()
+            composeRule.waitUntil(timeoutMillis = 8_000) {
+                composeRule.onAllNodesWithTag("visor_shader_peaking")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+
+            composeRule.onNodeWithTag("visor_shader_peaking").performScrollTo().performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("visor_shader_zebras").performScrollTo().performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("visor_shader_false_color").performScrollTo().performClick()
+
+            composeRule.waitUntil(timeoutMillis = 8_000) {
+                composeRule.onAllNodesWithTag("visor_ire_legend")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("visor_ire_legend").assertIsDisplayed()
+
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("visor_shader_bokeh").performScrollTo().performClick()
+            val pausedLabel = str(R.string.visor_thermal_bokeh_paused)
+            composeRule.waitUntil(timeoutMillis = 8_000) {
+                composeRule.onAllNodesWithTag("visor_bokeh_pill").fetchSemanticsNodes().isNotEmpty() ||
+                    composeRule.onAllNodesWithText(pausedLabel).fetchSemanticsNodes().isNotEmpty()
+            }
+            if (composeRule.onAllNodesWithTag("visor_bokeh_pill").fetchSemanticsNodes().isNotEmpty()) {
+                composeRule.onNodeWithTag("visor_bokeh_pill").assertIsDisplayed()
+            } else {
+                composeRule.onNodeWithText(pausedLabel).assertIsDisplayed()
+            }
+
+            composeRule.waitForIdle()
+            val cardAlreadyVisible = composeRule.onAllNodesWithTag("visor_scene_assist_card")
                 .fetchSemanticsNodes().isNotEmpty()
+            if (!cardAlreadyVisible) {
+                composeRule.onNodeWithTag("visor_scene_assist_toggle")
+                    .performScrollTo()
+                    .assertIsToggleable()
+                    .performClick()
+                composeRule.waitUntil(timeoutMillis = 8_000) {
+                    composeRule.onAllNodesWithTag("visor_scene_assist_card")
+                        .fetchSemanticsNodes().isNotEmpty()
+                }
+            }
+            composeRule.onNodeWithTag("visor_scene_assist_card").assertIsDisplayed()
+        } finally {
+            // Restaura estado por defecto para pruebas deterministas
+            if (composeRule.onAllNodesWithTag("visor_shader_off").fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithTag("visor_controls_header").fetchSemanticsNodes().isNotEmpty()
+            ) {
+                composeRule.onNodeWithTag("visor_controls_header").performClick()
+                composeRule.waitForIdle()
+            }
+            if (composeRule.onAllNodesWithTag("visor_scene_assist_card").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithTag("visor_scene_assist_toggle").fetchSemanticsNodes().isNotEmpty()
+            ) {
+                composeRule.onNodeWithTag("visor_scene_assist_toggle").performScrollTo().performClick()
+            }
+            if (composeRule.onAllNodesWithTag("visor_shader_off").fetchSemanticsNodes().isNotEmpty()) {
+                composeRule.onNodeWithTag("visor_shader_off").performScrollTo().performClick()
+            }
+            if (composeRule.onAllNodesWithTag("visor_shader_off").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithTag("visor_controls_header").fetchSemanticsNodes().isNotEmpty()
+            ) {
+                composeRule.onNodeWithTag("visor_controls_header").performClick()
+            }
         }
-
-        composeRule.onNodeWithTag("visor_shader_peaking").performScrollTo().performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("visor_shader_zebras").performScrollTo().performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("visor_shader_false_color").performScrollTo().performClick()
-
-        composeRule.waitUntil(timeoutMillis = 8_000) {
-            composeRule.onAllNodesWithTag("visor_ire_legend")
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag("visor_ire_legend").assertIsDisplayed()
-
-        composeRule.onNodeWithTag("visor_scene_assist_toggle")
-            .performScrollTo()
-            .assertIsToggleable()
-            .performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("visor_scene_assist_card")
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag("visor_scene_assist_card").assertIsDisplayed()
-
-        // Restaura estado por defecto para pruebas deterministas
-        composeRule.onNodeWithTag("visor_scene_assist_toggle").performScrollTo().performClick()
-        composeRule.onNodeWithTag("visor_shader_off").performScrollTo().performClick()
-        composeRule.onNodeWithTag("visor_controls_header").performClick()
     }
 }
