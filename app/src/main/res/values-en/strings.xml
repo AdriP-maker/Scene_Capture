@@ -3,9 +3,10 @@
     <string name="app_name">Scene Capture</string>
     <string name="nav_visor">Viewfinder</string>
     <string name="nav_optics">Optics</string>
-    <string name="nav_meter">Meter</string>
-    <string name="nav_meter_short">Meter</string>
-    <string name="nav_gear">Gear</string>
+    <string name="nav_meter">Light &amp; Sun</string>
+    <string name="nav_meter_short">Light</string>
+    <string name="nav_gear">My Gear</string>
+    <string name="nav_gear_short">Gear</string>
 
     <string name="action_grant_camera">Grant camera</string>
     <string name="action_refresh">Refresh</string>
@@ -170,4 +171,38 @@
     <string name="gear_hw_standard">Standard</string>
     <string name="gear_field_max_f">Max f/</string>
     <string name="gear_field_optical_factor">Optical factor</string>
+
+    <string name="onboard_skip">Skip</string>
+    <string name="onboard_back">Back</string>
+    <string name="onboard_next">Next</string>
+    <string name="onboard_start">Start framing</string>
+    <string name="onboard_step1_title">Pick your real camera &amp; lens</string>
+    <string name="onboard_step1_body">Tap the top pill to choose your camera body (e.g. Canon EOS R100, Sony, Hasselblad) or adapted vintage glass.</string>
+    <string name="onboard_step2_title">Frame with the amber guide</string>
+    <string name="onboard_step2_body">Your phone locks its physical lens and draws the exact field your camera will capture so you know where to stand before setting up.</string>
+    <string name="onboard_step3_title">Copy sharp zone &amp; exposure</string>
+    <string name="onboard_step3_body">Scrub the tactile focal, aperture, or focus dial and read your in-focus range and suggested camera settings at a glance.</string>
+
+    <string name="visor_sharp_zone">Sharp: %1$s – %2$s</string>
+    <string name="visor_capsule_focal">Focal</string>
+    <string name="visor_capsule_aperture">Aperture</string>
+    <string name="visor_capsule_focus">Focus</string>
+    <string name="visor_tools_btn">Tools</string>
+    <string name="visor_details_btn">Details</string>
+    <string name="visor_quick_gear_title">Quick gear switch</string>
+    <string name="visor_optics_sheet_title">Optical details &amp; calculator</string>
+    <string name="visor_help_cd">Quick guide</string>
+
+    <string name="meter_tab_light">Light</string>
+    <string name="meter_tab_golden">Golden Hour</string>
+    <string name="meter_col_shutter">Shutter</string>
+    <string name="meter_pro_cal_header">Pro sensor calibration</string>
+    <string name="sun_coords_toggle">Manual coordinates (Lat / Lon)</string>
+
+    <string name="gear_section_kits">My Kits</string>
+    <string name="gear_section_catalog">Catalog</string>
+    <string name="gear_section_phone">Phone</string>
+    <string name="gear_active_badge">ACTIVE</string>
+    <string name="gear_backup_title">Local backup (.scbundle)</string>
+    <string name="gear_offline_footer">Scene Capture %1$s · %2$s · 100%% Offline (GPL-3.0)</string>
 </resources>

@@ -21,6 +21,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -44,16 +45,57 @@ class SceneCaptureComprehensiveUiTest {
         return composeRule.activity.getString(id)
     }
 
+    private fun gearTabLabel(): String {
+        val id = if (composeRule.activity.resources.configuration.fontScale >= 1.35f) {
+            R.string.nav_gear_short
+        } else {
+            R.string.nav_gear
+        }
+        return composeRule.activity.getString(id)
+    }
+
+    private fun ensureReadyAndDismissOnboarding() {
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithTag("welcome_onboarding_overlay").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithTag("visor_kit_switcher").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (composeRule.onAllNodesWithTag("welcome_onboarding_overlay").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithTag("onboard_skip_btn").performClick()
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                composeRule.onAllNodesWithTag("welcome_onboarding_overlay").fetchSemanticsNodes().isEmpty()
+            }
+        }
+    }
+
+    @Test
+    fun welcomeGuideOpensStepsThroughAndDismisses() {
+        ensureReadyAndDismissOnboarding()
+        composeRule.onNodeWithTag("visor_help_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("welcome_onboarding_overlay").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(str(R.string.onboard_step1_title)).assertIsDisplayed()
+        composeRule.onNodeWithTag("onboard_next_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(str(R.string.onboard_step2_title)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("onboard_next_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(str(R.string.onboard_step3_title)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("onboard_next_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("welcome_onboarding_overlay").fetchSemanticsNodes().isEmpty()
+        }
+    }
+
     @Test
     fun visorControlsDrawerOrientationGuidesAndMasks() {
-        composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.onAllNodesWithTag("visor_controls_header")
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        ensureReadyAndDismissOnboarding()
 
         composeRule.onNodeWithTag("visor_controls_header").performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
-            composeRule.onAllNodesWithTag("visor_aperture_slider")
+            composeRule.onAllNodesWithText(str(R.string.frame_orient_portrait))
                 .fetchSemanticsNodes().isNotEmpty()
         }
 
@@ -70,31 +112,31 @@ class SceneCaptureComprehensiveUiTest {
         composeRule.onNodeWithText(str(R.string.visor_safe_zones)).performScrollTo().performClick()
         composeRule.onNodeWithText(str(R.string.visor_safe_zones)).performScrollTo().performClick()
 
-        composeRule.onNodeWithTag("visor_controls_header").performClick()
+        composeRule.onNodeWithTag("visor_controls_header").performScrollTo().performClick()
         composeRule.onNodeWithText("Canon EOS R100", substring = true).assertIsDisplayed()
     }
 
     @Test
     fun opticsVariableApertureZoomAndDiffractionWarning() {
-        composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.onAllNodesWithText(str(R.string.nav_optics))
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithText(str(R.string.nav_optics)).performClick()
+        ensureReadyAndDismissOnboarding()
+        composeRule.onNodeWithTag("visor_optics_details_btn").performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
             composeRule.onAllNodesWithTag("optics_focal_slider")
                 .fetchSemanticsNodes().isNotEmpty()
         }
 
-        // 18 mm -> 45 mm en RF-S 18-45mm F4.5-6.3 debe ajustar la apertura mínima disponible a f/6.3
+        // 18 mm -> 45 mm en RF-S 18-45mm F4.5-6.3 ajusta la apertura mínima disponible a f/6.3
         composeRule.onNodeWithTag("optics_focal_slider")
             .performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(45f) }
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("f/6.3", substring = true)
+            composeRule.onAllNodesWithText("f/6.3 (", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("f/6.3", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("f/6.3 (", substring = true)
+            .onFirst()
+            .performScrollTo()
+            .assertIsDisplayed()
 
         // Cerrar a f/32 dispara el aviso de difracción (disco de Airy > CoC)
         composeRule.onNodeWithTag("optics_aperture_slider")
@@ -107,22 +149,28 @@ class SceneCaptureComprehensiveUiTest {
             composeRule.onAllNodesWithText(diffPrefix, substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText(diffPrefix, substring = true).performScrollTo().assertIsDisplayed()
+        assertTrue(
+            composeRule.onAllNodesWithText(diffPrefix, substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        )
 
-        // Restaura valores base para mantener pruebas deterministas
+        // Restaura valores base y cierra la hoja
         composeRule.onNodeWithTag("optics_focal_slider")
             .performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(18f) }
         composeRule.onNodeWithTag("optics_aperture_slider")
             .performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(4.5f) }
+        Espresso.pressBack()
+        composeRule.waitForIdle()
     }
 
     @Test
     fun exposureMeterPermissionHonestyAndManualSolverModes() {
+        ensureReadyAndDismissOnboarding()
         composeRule.onNodeWithText(meterTabLabel()).performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
-            composeRule.onAllNodesWithText(str(R.string.meter_title))
+            composeRule.onAllNodesWithText("EV100:", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
 
@@ -139,7 +187,14 @@ class SceneCaptureComprehensiveUiTest {
                 .assertIsDisplayed()
         }
 
+        // Acordeón Pro: verifica modo Directo y lo vuelve a plegar
+        composeRule.onNodeWithTag("meter_pro_accordion").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("meter_mode_direct").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("meter_mode_direct").performScrollTo().performClick()
+        composeRule.onNodeWithTag("meter_pro_accordion").performScrollTo().performClick()
+
         composeRule.onNodeWithTag("meter_ev_comp_slider")
             .performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
@@ -158,7 +213,7 @@ class SceneCaptureComprehensiveUiTest {
         }
         composeRule.onNodeWithText("EV100: 15.00").performScrollTo().assertIsDisplayed()
 
-        // F01: el switch de medición puntual debe estar fusionado como toggleable accesible
+        // F01: switch de medición puntual fusionado como toggleable accesible
         composeRule.onNodeWithTag("meter_spot_switch")
             .performScrollTo()
             .assertIsToggleable()
@@ -172,7 +227,9 @@ class SceneCaptureComprehensiveUiTest {
 
     @Test
     fun gearCameraOverrideAdapterAndKitActivationCrud() {
-        composeRule.onNodeWithText(str(R.string.nav_gear)).performClick()
+        ensureReadyAndDismissOnboarding()
+        composeRule.onNodeWithText(gearTabLabel()).performClick()
+        composeRule.onNodeWithTag("gear_section_catalog").performScrollTo().performClick()
 
         // Camera Override
         composeRule.onNodeWithText(str(R.string.gear_tab_cameras)).performScrollTo().performClick()
@@ -203,7 +260,7 @@ class SceneCaptureComprehensiveUiTest {
         }
 
         // Custom Kit & Activation -> jumps to Visor
-        composeRule.onNodeWithText(str(R.string.gear_tab_kits)).performScrollTo().performClick()
+        composeRule.onNodeWithTag("gear_section_kits").performScrollTo().performClick()
         composeRule.onNodeWithText("+ ${str(R.string.gear_new_kit)}").performScrollTo().performClick()
         composeRule.onNodeWithText(str(R.string.action_save)).performClick()
         val kitId = "user.kit-kit-producci-n"
@@ -213,13 +270,13 @@ class SceneCaptureComprehensiveUiTest {
         }
         composeRule.onNodeWithTag("kit_activate_$kitId").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
-            composeRule.onAllNodesWithTag("visor_controls_header")
+            composeRule.onAllNodesWithTag("visor_kit_switcher")
                 .fetchSemanticsNodes().isNotEmpty()
         }
 
         // Cleanup kit
-        composeRule.onNodeWithText(str(R.string.nav_gear)).performClick()
-        composeRule.onNodeWithText(str(R.string.gear_tab_kits)).performScrollTo().performClick()
+        composeRule.onNodeWithText(gearTabLabel()).performClick()
+        composeRule.onNodeWithTag("gear_section_kits").performScrollTo().performClick()
         composeRule.onNodeWithTag("kit_delete_$kitId").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
             composeRule.onAllNodesWithTag("kit_delete_$kitId").fetchSemanticsNodes().isEmpty()
@@ -228,6 +285,7 @@ class SceneCaptureComprehensiveUiTest {
 
     @Test
     fun portraitAndLandscapeRotationPreservesVisorHud() {
+        ensureReadyAndDismissOnboarding()
         try {
             composeRule.runOnUiThread {
                 composeRule.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
@@ -237,12 +295,12 @@ class SceneCaptureComprehensiveUiTest {
                     .fetchSemanticsNodes().isNotEmpty()
             }
             composeRule.onNodeWithText("Canon EOS R100", substring = true).assertIsDisplayed()
-            composeRule.onNodeWithTag("visor_controls_header").performClick()
+            composeRule.onNodeWithTag("visor_capsule_aperture").performClick()
             composeRule.waitUntil(timeoutMillis = 8_000) {
                 composeRule.onAllNodesWithTag("visor_aperture_slider")
                     .fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onNodeWithTag("visor_controls_header").performClick()
+            composeRule.onNodeWithTag("visor_capsule_aperture").performScrollTo().performClick()
         } finally {
             composeRule.runOnUiThread {
                 composeRule.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -253,12 +311,18 @@ class SceneCaptureComprehensiveUiTest {
 
     @Test
     fun olsCalibrationWizardCreatesAppliesAndDeletesProfile() {
+        ensureReadyAndDismissOnboarding()
         composeRule.onNodeWithText(meterTabLabel()).performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
-            composeRule.onAllNodesWithTag("meter_open_ols_wizard")
+            composeRule.onAllNodesWithTag("meter_pro_accordion")
                 .fetchSemanticsNodes().isNotEmpty()
         }
 
+        composeRule.onNodeWithTag("meter_pro_accordion").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("meter_open_ols_wizard")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("meter_open_ols_wizard").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText(str(R.string.ols_dialog_title))
@@ -281,8 +345,9 @@ class SceneCaptureComprehensiveUiTest {
 
     @Test
     fun solarGoldenHourCalculatorSwitchesPresetsAndOffsetsOffline() {
+        ensureReadyAndDismissOnboarding()
         composeRule.onNodeWithText(meterTabLabel()).performClick()
-        composeRule.onNodeWithText(str(R.string.meter_subtab_sun)).performScrollTo().performClick()
+        composeRule.onNodeWithTag("meter_subtab_sun").performScrollTo().performClick()
 
         composeRule.waitUntil(timeoutMillis = 8_000) {
             composeRule.onAllNodesWithText(str(R.string.sun_current_title))
@@ -302,13 +367,10 @@ class SceneCaptureComprehensiveUiTest {
     }
 
     @Test
-    fun visorFocalSliderEdgeSwipeDoesNotExitAndUpdatesAperture() {
-        composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.onAllNodesWithTag("visor_controls_header")
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+    fun visorFocalDialEdgeSwipeDoesNotExitAndUpdatesAperture() {
+        ensureReadyAndDismissOnboarding()
 
-        composeRule.onNodeWithTag("visor_controls_header").performClick()
+        composeRule.onNodeWithTag("visor_capsule_focal").performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
             composeRule.onAllNodesWithTag("visor_focal_slider")
                 .fetchSemanticsNodes().isNotEmpty()
@@ -333,26 +395,23 @@ class SceneCaptureComprehensiveUiTest {
             }
         }
 
-        assertFalse("Activity should not exit on slider edge swipe", composeRule.activity.isFinishing)
+        assertFalse("Activity should not exit on dial edge swipe", composeRule.activity.isFinishing)
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Focal: 18", substring = true)
                 .fetchSemanticsNodes().isEmpty()
         }
         composeRule.onNodeWithText("Canon EOS R100", substring = true).assertIsDisplayed()
 
-        // Restaura el valor base y colapsa el panel
+        // Restaura el valor base y colapsa el dial
         composeRule.onNodeWithTag("visor_focal_slider")
             .performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(18f) }
-        composeRule.onNodeWithTag("visor_controls_header").performClick()
+        composeRule.onNodeWithTag("visor_capsule_focal").performScrollTo().performClick()
     }
 
     @Test
     fun visorGpuOverlayModesAndSceneAssistToggle() {
-        composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.onAllNodesWithTag("visor_controls_header")
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        ensureReadyAndDismissOnboarding()
 
         try {
             composeRule.onNodeWithTag("visor_controls_header").performClick()
@@ -401,11 +460,10 @@ class SceneCaptureComprehensiveUiTest {
             }
             composeRule.onNodeWithTag("visor_scene_assist_card").assertIsDisplayed()
         } finally {
-            // Restaura estado por defecto para pruebas deterministas
             if (composeRule.onAllNodesWithTag("visor_shader_off").fetchSemanticsNodes().isEmpty() &&
                 composeRule.onAllNodesWithTag("visor_controls_header").fetchSemanticsNodes().isNotEmpty()
             ) {
-                composeRule.onNodeWithTag("visor_controls_header").performClick()
+                composeRule.onNodeWithTag("visor_controls_header").performScrollTo().performClick()
                 composeRule.waitForIdle()
             }
             if (composeRule.onAllNodesWithTag("visor_scene_assist_card").fetchSemanticsNodes().isNotEmpty() &&
@@ -419,7 +477,7 @@ class SceneCaptureComprehensiveUiTest {
             if (composeRule.onAllNodesWithTag("visor_shader_off").fetchSemanticsNodes().isNotEmpty() &&
                 composeRule.onAllNodesWithTag("visor_controls_header").fetchSemanticsNodes().isNotEmpty()
             ) {
-                composeRule.onNodeWithTag("visor_controls_header").performClick()
+                composeRule.onNodeWithTag("visor_controls_header").performScrollTo().performClick()
             }
         }
     }

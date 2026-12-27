@@ -1,24 +1,40 @@
 package io.scenecapture.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,12 +48,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.scenecapture.app.R
+import io.scenecapture.app.ui.components.InstrumentSegmentedRow
+import io.scenecapture.app.ui.icons.OpticalIcons
+import io.scenecapture.app.ui.theme.OpticalPalette
 import io.scenecapture.camera.hal.CameraSessionState
 import io.scenecapture.camera.hal.DeviceCameraReport
 import io.scenecapture.camera.hal.PhysicalLensInfo
@@ -105,6 +126,8 @@ fun ExposureMeterScreen(
     onSpotMeteringToggle: (Boolean) -> Unit,
     useLiveEv: Boolean,
     onUseLiveEvChange: (Boolean) -> Unit,
+    subTab: Int,
+    onSubTabChange: (Int) -> Unit,
     prefs: UserPreferences,
     onMeterCalibratedModeChange: (Boolean) -> Unit,
     onEvCompensationChange: (Double) -> Unit,
@@ -119,11 +142,11 @@ fun ExposureMeterScreen(
     modifier: Modifier = Modifier,
 ) {
     val liveMeta = (sessionState as? CameraSessionState.Open)?.lastFrame
-    var subTab by remember { mutableIntStateOf(0) }
     var manualEv100 by remember { mutableDoubleStateOf(12.0) }
     var mode by remember { mutableStateOf(MeterTabMode.PROGRAM) }
     var targetIsoIndex by remember { mutableIntStateOf(0) }
     var targetShutterIndex by remember { mutableIntStateOf(5) }
+    var proAccordionOpen by remember { mutableStateOf(false) }
     var showOlsDialog by remember { mutableStateOf(false) }
 
     val isoOptions = listOf(100, 200, 400, 800, 1600, 3200, 6400, 12800)
@@ -200,115 +223,160 @@ fun ExposureMeterScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Sub-pestañas: Exposímetro / Sol y Hora Dorada
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilterChip(
-                selected = subTab == 0,
-                onClick = { subTab = 0 },
-                label = { Text(stringResource(R.string.meter_subtab_ev)) },
-            )
-            FilterChip(
-                selected = subTab == 1,
-                onClick = { subTab = 1 },
-                label = { Text(stringResource(R.string.meter_subtab_sun)) },
-            )
-        }
+        // 2 Sub-pestañas limpias: Luz · Hora Dorada
+        InstrumentSegmentedRow(
+            options = listOf(
+                stringResource(R.string.meter_tab_light),
+                stringResource(R.string.meter_tab_golden),
+            ),
+            selectedIndex = subTab,
+            onSelect = onSubTabChange,
+            tags = listOf("meter_subtab_light", "meter_subtab_sun"),
+        )
 
         if (subTab == 0) {
-            Text(
-                stringResource(R.string.meter_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-
-            // Fuente de lectura EV
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterChip(
-                    selected = useLiveEv,
-                    onClick = { onUseLiveEvChange(true) },
-                    label = { Text(stringResource(R.string.meter_live_source)) },
-                )
-                FilterChip(
-                    selected = !useLiveEv,
-                    onClick = { onUseLiveEvChange(false) },
-                    label = { Text(stringResource(R.string.meter_manual_source)) },
-                )
-            }
-
-            // Modo Directo vs Calibrado (Pro)
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterChip(
-                    selected = !prefs.meterCalibratedMode,
-                    onClick = { onMeterCalibratedModeChange(false) },
-                    modifier = Modifier.testTag("meter_mode_direct"),
-                    label = { Text(stringResource(R.string.meter_direct_mode)) },
-                )
-                FilterChip(
-                    selected = prefs.meterCalibratedMode,
-                    onClick = { onMeterCalibratedModeChange(true) },
-                    modifier = Modifier.testTag("meter_mode_calibrated"),
-                    label = { Text(stringResource(R.string.meter_calibrated_mode)) },
-                )
-            }
-
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            // 1. Cabecera tipo fotómetro Sekonic: 3 lecturas grandes listas para copiar a la cámara
+            Surface(
+                color = OpticalPalette.AnodizedSurface,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        "EV100: ${fmt(activeEv100, 2)}",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    if (prefs.meterCalibratedMode || abs(prefs.evCompensation) > 0.01) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
-                            stringResource(R.string.meter_raw_ev, rawEv100),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            "${camera.brand} ${camera.model}",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = OpticalPalette.MutedSilver,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
                         )
-                    }
-                    if (prefs.meterCalibratedMode) {
-                        if (activeCalibration != null) {
+                        Surface(
+                            color = OpticalPalette.AmberContainer,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, OpticalPalette.OpticalAmber.copy(alpha = 0.6f)),
+                        ) {
                             Text(
-                                stringResource(
-                                    R.string.meter_cal_active,
-                                    activeCalibration.id,
-                                    activeCalibration.meter.slope,
-                                    activeCalibration.meter.interceptEv,
-                                    activeCalibration.meter.rSquared,
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.secondary,
-                            )
-                        } else {
-                            Text(
-                                stringResource(R.string.meter_cal_none),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                text = "EV100: ${fmt(activeEv100, 2)}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = OpticalPalette.OpticalAmber,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             )
                         }
                     }
 
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        MeterReadoutColumn(
+                            label = stringResource(R.string.visor_capsule_aperture),
+                            value = "f/${fmt(rec.aperture, 1)}",
+                            accent = mode == MeterTabMode.APERTURE_PRIORITY,
+                        )
+                        MeterReadoutColumn(
+                            label = stringResource(R.string.meter_col_shutter),
+                            value = rec.shutterLabel,
+                            accent = mode == MeterTabMode.SHUTTER_PRIORITY,
+                        )
+                        MeterReadoutColumn(
+                            label = "ISO",
+                            value = rec.iso.toString(),
+                            accent = mode == MeterTabMode.PROGRAM,
+                        )
+                    }
+
+                    if (abs(rec.outOfRangeEv) > 0.35) {
+                        Text(
+                            stringResource(R.string.meter_out_of_range, rec.outOfRangeEv),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+
+                    // Selector P / Av / Tv directo
+                    InstrumentSegmentedRow(
+                        options = listOf("P", "Av", "Tv"),
+                        selectedIndex = mode.ordinal,
+                        onSelect = { mode = MeterTabMode.entries[it] },
+                    )
+
+                    if (mode == MeterTabMode.APERTURE_PRIORITY) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                stringResource(R.string.meter_target_iso_label, referenceIso),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = OpticalPalette.MutedSilver,
+                            )
+                            Slider(
+                                value = targetIsoIndex.toFloat(),
+                                onValueChange = { targetIsoIndex = it.toInt() },
+                                valueRange = 0f..isoOptions.lastIndex.toFloat(),
+                                steps = isoOptions.size - 2,
+                                modifier = Modifier.edgeSafeSlider(),
+                            )
+                        }
+                    }
+                    if (mode == MeterTabMode.SHUTTER_PRIORITY) {
+                        val s = shutterOptions[targetShutterIndex]
+                        val lbl = if (s >= 0.4) "${fmt(s, 1)} s" else "1/${Math.round(1.0 / s)} s"
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                stringResource(R.string.meter_target_shutter_label, ltrIsolate(lbl)),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = OpticalPalette.MutedSilver,
+                            )
+                            Slider(
+                                value = targetShutterIndex.toFloat(),
+                                onValueChange = { targetShutterIndex = it.toInt() },
+                                valueRange = 0f..shutterOptions.lastIndex.toFloat(),
+                                steps = shutterOptions.size - 2,
+                                modifier = Modifier.edgeSafeSlider(),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 2. Fuente de luz (Sensor en vivo vs Manual), compensación ±EV y medición puntual
+            Surface(
+                color = OpticalPalette.AnodizedSurface,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    InstrumentSegmentedRow(
+                        options = listOf(
+                            stringResource(R.string.meter_live_source),
+                            stringResource(R.string.meter_manual_source),
+                        ),
+                        selectedIndex = if (useLiveEv) 0 else 1,
+                        onSelect = { onUseLiveEvChange(it == 0) },
+                    )
+
                     if (useLiveEv && liveMeta != null) {
                         Text(
                             "Sensor: f/${fmt((liveMeta.aperture ?: 0f).toDouble(), 2)} · " +
-                                "${liveMeta.exposureTimeNs?.let { "1/${Math.round(1_000_000_000.0 / it.coerceAtLeast(1))} s" } ?: "—"} · " +
-                                "ISO ${liveMeta.isoSensitivity ?: "—"} (boost ${liveMeta.postRawBoost}%)",
+                                "${liveMeta.exposureTimeNs?.let { "1/${Math.round(1_000_000.0 * 1000.0 / it.coerceAtLeast(1))} s" } ?: "—"} · " +
+                                "ISO ${liveMeta.isoSensitivity ?: "—"}",
                             style = MaterialTheme.typography.bodySmall,
+                            color = OpticalPalette.MutedSilver,
                         )
                     } else if (useLiveEv && !hasCameraPermission) {
                         Text(
@@ -346,13 +414,14 @@ fun ExposureMeterScreen(
                     } else if (useLiveEv) {
                         Text(
                             stringResource(R.string.meter_sensor_warming_up),
-                            color = MaterialTheme.colorScheme.secondary,
+                            color = OpticalPalette.PrecisionCyan,
                             style = MaterialTheme.typography.bodySmall,
                         )
                     } else {
                         Text(
                             stringResource(R.string.meter_manual_ev_label, fmt(manualEv100, 1)),
                             style = MaterialTheme.typography.bodySmall,
+                            color = OpticalPalette.BoneWhite,
                         )
                         Slider(
                             value = manualEv100.toFloat(),
@@ -368,6 +437,7 @@ fun ExposureMeterScreen(
                     Text(
                         stringResource(R.string.meter_ev_comp, prefs.evCompensation),
                         style = MaterialTheme.typography.bodySmall,
+                        color = OpticalPalette.MutedSilver,
                     )
                     Slider(
                         value = prefs.evCompensation.toFloat().coerceIn(-3f, 3f),
@@ -385,134 +455,179 @@ fun ExposureMeterScreen(
                                 value = spotMetering,
                                 role = Role.Switch,
                                 onValueChange = onSpotMeteringToggle,
-                            ),
+                            )
+                            .padding(vertical = 2.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(stringResource(R.string.meter_spot_toggle), style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            stringResource(R.string.meter_spot_toggle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = OpticalPalette.BoneWhite,
+                        )
                         Switch(checked = spotMetering, onCheckedChange = null)
                     }
                 }
             }
 
-            // Modos P / Av / Tv
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = mode == MeterTabMode.PROGRAM,
-                    onClick = { mode = MeterTabMode.PROGRAM },
-                    label = { Text("P") },
-                )
-                FilterChip(
-                    selected = mode == MeterTabMode.APERTURE_PRIORITY,
-                    onClick = { mode = MeterTabMode.APERTURE_PRIORITY },
-                    label = { Text("Av") },
-                )
-                FilterChip(
-                    selected = mode == MeterTabMode.SHUTTER_PRIORITY,
-                    onClick = { mode = MeterTabMode.SHUTTER_PRIORITY },
-                    label = { Text("Tv") },
-                )
-            }
-
-            if (mode == MeterTabMode.APERTURE_PRIORITY) {
-                Text(stringResource(R.string.meter_target_iso_label, referenceIso))
-                Slider(
-                    value = targetIsoIndex.toFloat(),
-                    onValueChange = { targetIsoIndex = it.toInt() },
-                    valueRange = 0f..isoOptions.lastIndex.toFloat(),
-                    steps = isoOptions.size - 2,
-                    modifier = Modifier.edgeSafeSlider(),
-                )
-            }
-            if (mode == MeterTabMode.SHUTTER_PRIORITY) {
-                val s = shutterOptions[targetShutterIndex]
-                val lbl = if (s >= 0.4) "${fmt(s, 1)} s" else "1/${Math.round(1.0 / s)} s"
-                Text(stringResource(R.string.meter_target_shutter_label, ltrIsolate(lbl)))
-                Slider(
-                    value = targetShutterIndex.toFloat(),
-                    onValueChange = { targetShutterIndex = it.toInt() },
-                    valueRange = 0f..shutterOptions.lastIndex.toFloat(),
-                    steps = shutterOptions.size - 2,
-                    modifier = Modifier.edgeSafeSlider(),
-                )
-            }
-
-            // Triángulo recomendado para el cuerpo simulado
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            // 3. Acordeón plegado 'Calibración Pro del sensor' (OLS m, b, R² oculto por defecto)
+            Surface(
+                color = OpticalPalette.AnodizedSurface,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "${camera.brand} ${camera.model} (ISO ${limits.minIso}–${limits.maxIso})",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        MeterValue("ƒ/", fmt(rec.aperture, 1))
-                        MeterValue("t", rec.shutterLabel)
-                        MeterValue("ISO", rec.iso.toString())
-                    }
-                    if (abs(rec.outOfRangeEv) > 0.35) {
-                        Text(
-                            stringResource(R.string.meter_out_of_range, rec.outOfRangeEv),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-            }
-
-            // Botón asistente OLS + perfiles guardados
-            OutlinedButton(
-                onClick = { showOlsDialog = true },
-                modifier = Modifier.fillMaxWidth().testTag("meter_open_ols_wizard"),
-            ) {
-                Text(stringResource(R.string.meter_calibrate_ols_btn))
-            }
-
-            userCalibrations.forEach { cal ->
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("meter_pro_accordion")
+                            .clickable { proAccordionOpen = !proAccordionOpen }
+                            .padding(16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text(
-                                "${cal.device.manufacturer} ${cal.device.model} [${stringResource(R.string.gear_user_badge)}]",
+                                stringResource(R.string.meter_pro_cal_header),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                "${cal.id} · m=${fmt(cal.meter.slope, 2)} · b=${fmt(cal.meter.interceptEv, 2)} EV · R²=${fmt(cal.meter.rSquared, 3)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                stringResource(
+                                    if (prefs.meterCalibratedMode) R.string.meter_calibrated_mode else R.string.meter_direct_mode
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (prefs.meterCalibratedMode) OpticalPalette.OpticalAmber else OpticalPalette.MutedSilver,
                             )
                         }
-                        TextButton(
-                            modifier = Modifier.testTag("cal_delete_${cal.id}"),
-                            onClick = {
-                                catalogStore.deleteEntity(cal.id)
-                                if (prefs.selectedCalibrationId == cal.id) {
-                                    onSelectedCalibrationChange(null)
-                                }
-                            },
+                        Icon(
+                            imageVector = if (proAccordionOpen) OpticalIcons.ChevronUp else OpticalIcons.ChevronDown,
+                            contentDescription = null,
+                            tint = OpticalPalette.MutedSilver,
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = proAccordionOpen,
+                        enter = expandVertically(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                        ) + fadeIn(),
+                        exit = shrinkVertically(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                        ) + fadeOut(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                FilterChip(
+                                    selected = !prefs.meterCalibratedMode,
+                                    onClick = { onMeterCalibratedModeChange(false) },
+                                    modifier = Modifier.testTag("meter_mode_direct"),
+                                    label = { Text(stringResource(R.string.meter_direct_mode)) },
+                                )
+                                FilterChip(
+                                    selected = prefs.meterCalibratedMode,
+                                    onClick = { onMeterCalibratedModeChange(true) },
+                                    modifier = Modifier.testTag("meter_mode_calibrated"),
+                                    label = { Text(stringResource(R.string.meter_calibrated_mode)) },
+                                )
+                            }
+
+                            Text(
+                                stringResource(R.string.meter_raw_ev, rawEv100),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = OpticalPalette.MutedSilver,
+                            )
+
+                            if (prefs.meterCalibratedMode) {
+                                if (activeCalibration != null) {
+                                    Text(
+                                        stringResource(
+                                            R.string.meter_cal_active,
+                                            activeCalibration.id,
+                                            activeCalibration.meter.slope,
+                                            activeCalibration.meter.interceptEv,
+                                            activeCalibration.meter.rSquared,
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = OpticalPalette.PrecisionCyan,
+                                    )
+                                } else {
+                                    Text(
+                                        stringResource(R.string.meter_cal_none),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = OpticalPalette.MutedSilver,
+                                    )
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = { showOlsDialog = true },
+                                modifier = Modifier.fillMaxWidth().testTag("meter_open_ols_wizard"),
+                            ) {
+                                Text(stringResource(R.string.meter_calibrate_ols_btn))
+                            }
+
+                            userCalibrations.forEach { cal ->
+                                Surface(
+                                    color = OpticalPalette.MachinedElevated,
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                "${cal.device.manufacturer} ${cal.device.model} [${stringResource(R.string.gear_user_badge)}]",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                            )
+                                            Text(
+                                                "${cal.id} · m=${fmt(cal.meter.slope, 2)} · b=${fmt(cal.meter.interceptEv, 2)} EV · R²=${fmt(cal.meter.rSquared, 3)}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = OpticalPalette.MutedSilver,
+                                            )
+                                        }
+                                        TextButton(
+                                            modifier = Modifier.testTag("cal_delete_${cal.id}"),
+                                            onClick = {
+                                                catalogStore.deleteEntity(cal.id)
+                                                if (prefs.selectedCalibrationId == cal.id) {
+                                                    onSelectedCalibrationChange(null)
+                                                }
+                                            },
+                                        ) {
+                                            Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+                                        }
+                                    }
+                                }
+                            }
+
+                            Text(
+                                stringResource(R.string.meter_reflected_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = OpticalPalette.MutedSilver,
+                            )
                         }
                     }
                 }
             }
-
-            Text(
-                stringResource(R.string.meter_reflected_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         } else {
             SolarAssistantSection(
                 latDeg = prefs.observerLatDeg,
@@ -536,8 +651,32 @@ fun ExposureMeterScreen(
                 catalogStore.savePhoneCalibration(cal)
                 onSelectedCalibrationChange(cal.id)
                 onMeterCalibratedModeChange(true)
+                proAccordionOpen = true
                 showOlsDialog = false
             },
+        )
+    }
+}
+
+@Composable
+private fun MeterReadoutColumn(
+    label: String,
+    value: String,
+    accent: Boolean,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (accent) OpticalPalette.OpticalAmber else OpticalPalette.MutedSilver,
+        )
+        Text(
+            text = ltrIsolate(value),
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = if (accent) OpticalPalette.OpticalAmber else OpticalPalette.BoneWhite,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
@@ -583,7 +722,7 @@ private fun OlsCalibrationWizardDialog(
                 Text(
                     "$manufacturer $model · ${fmt(focalMm, 1)} mm (${fmt(sensorWidthMm, 2)}×${fmt(sensorHeightMm, 2)} mm)",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = OpticalPalette.MutedSilver,
                 )
                 OutlinedTextField(
                     value = referenceName,
@@ -637,7 +776,7 @@ private fun OlsCalibrationWizardDialog(
                             fit.sampleCount,
                         ),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary,
+                        color = OpticalPalette.PrecisionCyan,
                         fontWeight = FontWeight.Medium,
                     )
                 } else {
@@ -707,6 +846,7 @@ private fun SolarAssistantSection(
     var latText by remember(latDeg) { mutableStateOf(fmt(latDeg, 4)) }
     var lonText by remember(lonDeg) { mutableStateOf(fmt(lonDeg, 4)) }
     var dayOffset by remember { mutableIntStateOf(0) }
+    var coordsExpanded by remember { mutableStateOf(false) }
 
     val matchingPreset = CITY_PRESETS.firstOrNull {
         abs(it.latDeg - latDeg) < 0.05 && abs(it.lonDeg - lonDeg) < 0.05
@@ -739,12 +879,35 @@ private fun SolarAssistantSection(
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            stringResource(R.string.sun_current_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-        )
+        // Estado actual del cielo
+        Surface(
+            color = OpticalPalette.AnodizedSurface,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(R.string.sun_current_title),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = OpticalPalette.MutedSilver,
+                )
+                Text(
+                    "$locationLabel · $phaseLabel",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = OpticalPalette.OpticalAmber,
+                )
+                SolarLine(stringResource(R.string.sun_elevation), ltrIsolate("${fmt(currentPos.elevationDeg, 1)}°"))
+                SolarLine(stringResource(R.string.sun_azimuth), ltrIsolate("${fmt(currentPos.azimuthDeg, 1)}° (${currentPos.compass8})"))
+                SolarLine(
+                    stringResource(R.string.sun_shadow_ratio),
+                    currentPos.shadowRatio?.let { ltrIsolate("${fmt(it, 2)}×") } ?: "—",
+                )
+            }
+        }
 
+        // Ciudades rápidas + selector de día
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -758,35 +921,6 @@ private fun SolarAssistantSection(
             }
         }
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            OutlinedTextField(
-                value = latText,
-                onValueChange = { latText = it },
-                label = { Text("Lat") },
-                modifier = Modifier.weight(1f),
-            )
-            OutlinedTextField(
-                value = lonText,
-                onValueChange = { lonText = it },
-                label = { Text("Lon") },
-                modifier = Modifier.weight(1f),
-            )
-            OutlinedButton(
-                onClick = {
-                    val lat = latText.toDoubleOrNull()?.coerceIn(-90.0, 90.0)
-                    val lon = lonText.toDoubleOrNull()?.coerceIn(-180.0, 180.0)
-                    if (lat != null && lon != null) {
-                        onLocationChange(lat, lon, "${fmt(lat, 2)}, ${fmt(lon, 2)}")
-                    }
-                },
-            ) {
-                Text(stringResource(R.string.action_save))
-            }
-        }
-
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(-1 to "-1d", 0 to stringResource(R.string.sun_day_today), 1 to "+1d", 7 to "+7d").forEach { (offset, label) ->
                 FilterChip(
@@ -797,45 +931,122 @@ private fun SolarAssistantSection(
             }
         }
 
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        // Línea de tiempo visual del día
+        Surface(
+            color = OpticalPalette.AnodizedSurface,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    "$locationLabel · $phaseLabel",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                SolarLine(stringResource(R.string.sun_elevation), "${fmt(currentPos.elevationDeg, 1)}°")
-                SolarLine(stringResource(R.string.sun_azimuth), "${fmt(currentPos.azimuthDeg, 1)}° (${currentPos.compass8})")
-                SolarLine(
-                    stringResource(R.string.sun_shadow_ratio),
-                    currentPos.shadowRatio?.let { "${fmt(it, 2)}×" } ?: "—",
-                )
-            }
-        }
-
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "${stringResource(R.string.sun_schedule_title)} ($targetDate)",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                 )
-                SolarLine(stringResource(R.string.sun_blue_morning), fmtTime(schedule.morningBlueHourStart))
-                SolarLine(stringResource(R.string.sun_sunrise), fmtTime(schedule.sunrise))
-                SolarLine(stringResource(R.string.sun_golden_morning_end), fmtTime(schedule.morningGoldenHourEnd))
-                SolarLine(stringResource(R.string.sun_noon), "${fmtTime(schedule.solarNoon)} (${fmt(schedule.maxElevationDeg, 1)}°)")
-                SolarLine(stringResource(R.string.sun_golden_evening_start), fmtTime(schedule.eveningGoldenHourStart))
-                SolarLine(stringResource(R.string.sun_sunset), fmtTime(schedule.sunset))
-                SolarLine(stringResource(R.string.sun_blue_evening_end), fmtTime(schedule.eveningBlueHourEnd))
+                SolarTimelineRow(OpticalPalette.PrecisionCyan, stringResource(R.string.sun_blue_morning), fmtTime(schedule.morningBlueHourStart))
+                SolarTimelineRow(OpticalPalette.OpticalAmber, stringResource(R.string.sun_sunrise), fmtTime(schedule.sunrise))
+                SolarTimelineRow(OpticalPalette.OpticalAmber, stringResource(R.string.sun_golden_morning_end), fmtTime(schedule.morningGoldenHourEnd))
+                SolarTimelineRow(OpticalPalette.BoneWhite, stringResource(R.string.sun_noon), ltrIsolate("${fmtTime(schedule.solarNoon)} (${fmt(schedule.maxElevationDeg, 1)}°)"))
+                SolarTimelineRow(OpticalPalette.OpticalAmber, stringResource(R.string.sun_golden_evening_start), fmtTime(schedule.eveningGoldenHourStart))
+                SolarTimelineRow(OpticalPalette.OpticalAmber, stringResource(R.string.sun_sunset), fmtTime(schedule.sunset))
+                SolarTimelineRow(OpticalPalette.PrecisionCyan, stringResource(R.string.sun_blue_evening_end), fmtTime(schedule.eveningBlueHourEnd))
             }
         }
+
+        // Acordeón para coordenadas manuales
+        Surface(
+            color = OpticalPalette.AnodizedSurface,
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { coordsExpanded = !coordsExpanded }
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.sun_coords_toggle),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = OpticalPalette.MutedSilver,
+                    )
+                    Icon(
+                        imageVector = if (coordsExpanded) OpticalIcons.ChevronUp else OpticalIcons.ChevronDown,
+                        contentDescription = null,
+                        tint = OpticalPalette.MutedSilver,
+                    )
+                }
+                AnimatedVisibility(visible = coordsExpanded) {
+                    Row(
+                        modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedTextField(
+                            value = latText,
+                            onValueChange = { latText = it },
+                            label = { Text("Lat") },
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = lonText,
+                            onValueChange = { lonText = it },
+                            label = { Text("Lon") },
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val lat = latText.toDoubleOrNull()?.coerceIn(-90.0, 90.0)
+                                val lon = lonText.toDoubleOrNull()?.coerceIn(-180.0, 180.0)
+                                if (lat != null && lon != null) {
+                                    onLocationChange(lat, lon, "${fmt(lat, 2)}, ${fmt(lon, 2)}")
+                                }
+                            },
+                        ) {
+                            Text(stringResource(R.string.action_save))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SolarTimelineRow(dotColor: Color, label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f).padding(end = 12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .background(dotColor, CircleShape),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                label,
+                color = OpticalPalette.MutedSilver,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        Text(
+            value,
+            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.labelLarge,
+            color = OpticalPalette.BoneWhite,
+            softWrap = false,
+        )
     }
 }
 
@@ -844,17 +1055,9 @@ private fun SolarLine(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(
             label,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = OpticalPalette.MutedSilver,
             modifier = Modifier.weight(1f).padding(end = 12.dp),
         )
-        Text(value, fontWeight = FontWeight.Medium, softWrap = false)
-    }
-}
-
-@Composable
-private fun MeterValue(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(value, fontWeight = FontWeight.SemiBold, color = OpticalPalette.BoneWhite, softWrap = false)
     }
 }

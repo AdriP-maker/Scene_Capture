@@ -278,6 +278,7 @@ class UserCatalogAndPrefsAndroidTest {
             repo.setObserverLocation(40.4168, -3.7038, "Madrid")
             repo.setOverlayMode(ViewfinderOverlayMode.FALSE_COLOR)
             repo.setSceneAssistEnabled(true)
+            repo.setOnboardingCompleted(true)
 
             val loaded = repo.preferences.first()
             assertEquals("user.r100-field", loaded.selectedCameraId)
@@ -298,6 +299,7 @@ class UserCatalogAndPrefsAndroidTest {
             assertEquals("Madrid", loaded.observerLocationLabel)
             assertEquals(ViewfinderOverlayMode.FALSE_COLOR, loaded.overlayMode)
             assertTrue(loaded.sceneAssistEnabled)
+            assertTrue(loaded.onboardingCompleted)
 
             repo.setPinnedPhysicalLensKey(null)
             repo.selectLens(CatalogRepository.DEFAULT_LENS_ID, adapterId = null)

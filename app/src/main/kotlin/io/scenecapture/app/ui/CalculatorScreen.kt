@@ -64,6 +64,7 @@ fun CalculatorScreen(
     onCocCriterionChange: (CocCriterion) -> Unit,
     cameraReport: DeviceCameraReport,
     modifier: Modifier = Modifier,
+    scrollable: Boolean = true,
 ) {
     var backgroundDistanceM by remember { mutableDoubleStateOf(10.0) }
     var subjectHeightM by remember { mutableDoubleStateOf(1.75) }
@@ -146,10 +147,10 @@ fun CalculatorScreen(
         }
     }
 
+    val scrollMod = if (scrollable) Modifier.fillMaxSize().verticalScroll(rememberScrollState()) else Modifier.fillMaxWidth()
     Column(
         modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .then(scrollMod)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

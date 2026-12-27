@@ -8,9 +8,15 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -27,17 +33,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +77,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.scenecapture.app.R
+import io.scenecapture.app.ui.components.LensParameterCapsule
+import io.scenecapture.app.ui.components.TactileLensDial
+import io.scenecapture.app.ui.icons.OpticalIcons
+import io.scenecapture.app.ui.theme.OpticalPalette
 import io.scenecapture.camera.hal.Camera2SessionController
 import io.scenecapture.camera.hal.CameraSessionState
 import io.scenecapture.camera.hal.DeviceCameraReport
@@ -73,8 +90,9 @@ import io.scenecapture.camera.hal.selectionKey
 import io.scenecapture.core.astro.LightPhase
 import io.scenecapture.core.astro.SolarCalculator
 import io.scenecapture.core.catalog.CameraSpec
-import java.time.Instant
+import io.scenecapture.core.catalog.CatalogRepository
 import io.scenecapture.core.catalog.CompatibleLens
+import io.scenecapture.core.catalog.LensSpec
 import io.scenecapture.core.data.AspectMask
 import io.scenecapture.core.data.CompositionGuide
 import io.scenecapture.core.data.SimulatedFrameOrientation
@@ -85,6 +103,7 @@ import io.scenecapture.core.exposure.ExposureMode
 import io.scenecapture.core.exposure.ExposureSolver
 import io.scenecapture.core.optics.BokehPhysics
 import io.scenecapture.core.optics.CircleOfConfusion
+import io.scenecapture.core.optics.CocCriterion
 import io.scenecapture.core.optics.Diffraction
 import io.scenecapture.core.optics.Dof
 import io.scenecapture.core.optics.Equivalence
@@ -100,11 +119,16 @@ import io.scenecapture.core.vision.SceneAnalysisResult
 import io.scenecapture.core.vision.SubjectRoi
 import io.scenecapture.render.gl.GlCameraPreviewView
 import io.scenecapture.render.gl.ViewfinderShaderMode
+import java.time.Instant
 import kotlin.math.abs
 
-@OptIn(ExperimentalLayoutApi::class)
+private enum class ActiveVisorDial { NONE, FOCAL, APERTURE, FOCUS }
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun LiveFramingScreen(
+    repository: CatalogRepository,
+    compatibleLenses: List<CompatibleLens>,
     camera: CameraSpec,
     entry: CompatibleLens,
     focalMm: Double,
@@ -113,6 +137,12 @@ fun LiveFramingScreen(
     onFocalChange: (Double) -> Unit,
     onApertureChange: (Double) -> Unit,
     onFocusDistanceChange: (Double) -> Unit,
+    onCameraSelected: (CameraSpec) -> Unit,
+    onLensSelected: (CompatibleLens) -> Unit,
+    onActivateKit: (cameraId: String, lensId: String, adapterId: String?) -> Unit,
+    onCocCriterionChange: (CocCriterion) -> Unit,
+    onOpenSolarSchedule: () -> Unit,
+    onOpenQuickGuide: () -> Unit,
     prefs: UserPreferences,
     onGuideChange: (CompositionGuide) -> Unit,
     onAspectChange: (AspectMask) -> Unit,
@@ -134,12 +164,23 @@ fun LiveFramingScreen(
     onResumeFromThermal: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var controlsExpanded by remember { mutableStateOf(false) }
+    var activeDial by remember { mutableStateOf(ActiveVisorDial.NONE) }
+    var toolsTrayOpen by remember { mutableStateOf(false) }
+    var showQuickGearSheet by remember { mutableStateOf(false) }
+    var showOpticsSheet by remember { mutableStateOf(false) }
     var tapFocusNorm by remember { mutableStateOf<Offset?>(null) }
+
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val displayRotationDeg = remember(configuration.orientation) { context.getDisplayRotationDeg() }
     val isDevicePortrait = configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+
+    val isZoomLens = entry.lens.focalLengthMm.min < entry.lens.focalLengthMm.max
+    LaunchedEffect(isZoomLens) {
+        if (!isZoomLens && activeDial == ActiveVisorDial.FOCAL) {
+            activeDial = ActiveVisorDial.NONE
+        }
+    }
 
     val sensorW: Double
     val sensorH: Double
@@ -162,7 +203,6 @@ fun LiveFramingScreen(
         anamorphicSqueeze = entry.lens.anamorphicSqueeze,
     )
     val eqFocal35 = Equivalence.equivalentFocalMm(effectiveOptics.focalMm, crop)
-    val eqDofF = Equivalence.equivalentDofAperture(effectiveOptics.aperture, crop)
     val dof = Dof.computeDof(effectiveOptics.focalMm, effectiveOptics.aperture, cocMm, focusDistanceM * 1000.0)
     val diffLimited = Diffraction.isDiffractionLimited(effectiveOptics.aperture, cocMm)
 
@@ -246,7 +286,6 @@ fun LiveFramingScreen(
         }
     }
 
-    // Única fuente de apertura/conmutación: evita la doble apertura paralela con surfaceCreated.
     LaunchedEffect(
         hasCameraPermission,
         selectedLensInfo?.lens?.selectionKey(),
@@ -314,17 +353,29 @@ fun LiveFramingScreen(
         }
     )
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize().background(Color(0xFF0B0D10))) {
+    val panelEnter = expandVertically(
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+    ) + fadeIn()
+    val panelExit = shrinkVertically(
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+    ) + fadeOut()
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize().background(OpticalPalette.CarbonBlack)) {
         val containerAspect = maxWidth / maxHeight.coerceAtLeast(1.dp)
         val matchHeightFirst = containerAspect > uprightAspect
-        val largeFont = configuration.fontScale >= 1.5f
         val hudMaxHeight = when {
-            controlsExpanded -> maxHeight * 0.66f
-            largeFont -> maxHeight * 0.54f
-            else -> maxHeight * 0.44f
+            toolsTrayOpen -> maxHeight * 0.62f
+            configuration.fontScale >= 1.5f -> maxHeight * 0.50f
+            else -> maxHeight * 0.42f
         }
 
-        // 1. Viewport óptico con relación de aspecto real 1:1 (sin estiramiento) + overlay alineado
+        // 1. Viewport óptico a pantalla completa con relación 1:1 sin estiramiento
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
@@ -454,11 +505,12 @@ fun LiveFramingScreen(
             )
         }
 
-        // 2. Callout central sobre el overlay (el nivel nunca se dibuja encima del botón)
+        // 2. Callout central solo cuando falta permiso o hay pausa crítica
         if (thermalBudget.pauseCamera) {
             Surface(
-                color = Color(0xE6111317),
-                shape = RoundedCornerShape(14.dp),
+                color = OpticalPalette.GlassHud,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
                 modifier = Modifier.align(Alignment.Center).padding(24.dp),
             ) {
                 Column(
@@ -477,8 +529,9 @@ fun LiveFramingScreen(
             }
         } else if (!hasCameraPermission || selectedLensInfo == null) {
             Surface(
-                color = Color(0xD9111317),
-                shape = RoundedCornerShape(14.dp),
+                color = OpticalPalette.GlassHud,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
                 modifier = Modifier.align(Alignment.Center).padding(24.dp),
             ) {
                 Column(
@@ -488,7 +541,7 @@ fun LiveFramingScreen(
                 ) {
                     Text(
                         stringResource(R.string.visor_simulated_canvas),
-                        color = Color(0xFFB0BAC9),
+                        color = OpticalPalette.MutedSilver,
                         style = MaterialTheme.typography.bodySmall,
                     )
                     if (!hasCameraPermission) {
@@ -500,44 +553,52 @@ fun LiveFramingScreen(
             }
         }
 
-        // 3. Barra superior de estado (lente bloqueado, térmico, ahorro de batería y avisos)
+        // 3. Barra superior flotante limpia: selector de equipo + fase solar + ayuda (+ alertas solo por excepción)
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
+                .statusBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            FlowRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                val lensBadge = selectedLensInfo?.let {
-                    val lockIcon = if (lockIntact && it.lens.hardwareSupportTier.supportsFullPhysicalControl) "●" else "○"
-                    "$lockIcon ${it.lens.displayName} ${fmt(it.lens.equivalentFocal35Mm, 0)}\u00A0mm"
-                } ?: report.overallTier.labelEs
-                StatusPill(
-                    text = "$lensBadge · ${report.overallTier.name}",
-                    bg = Color(0xCC111317),
-                    fg = Color(0xFFECEFF4),
-                )
-                val thermalColor = when {
-                    thermalBudget.level == ThermalLevel.SEVERE || thermalBudget.level == ThermalLevel.CRITICAL -> Color(0xFFFF6B6B)
-                    thermalBudget.level == ThermalLevel.MODERATE || thermalBudget.powerSaveActive -> Color(0xFFF5A623)
-                    thermalBudget.level == ThermalLevel.LIGHT -> Color(0xFF56B4E9)
-                    else -> Color(0xFF4CAF50)
+                // Selector rápido de Cámara + Lente (sin salir del visor)
+                Surface(
+                    onClick = { showQuickGearSheet = true },
+                    color = OpticalPalette.GlassPill,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+                    modifier = Modifier.weight(1f).testTag("visor_kit_switcher"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "${camera.brand} ${camera.model} · ${compactLensLabel(entry.lens)}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = OpticalPalette.BoneWhite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 6.dp),
+                        )
+                        Icon(
+                            imageVector = OpticalIcons.ChevronDown,
+                            contentDescription = null,
+                            tint = OpticalPalette.OpticalAmber,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
-                val powerSaveSuffix = if (thermalBudget.powerSaveActive) {
-                    " · ${stringResource(R.string.visor_power_save_badge)}"
-                } else {
-                    ""
-                }
-                StatusPill(
-                    text = "$thermalLabel · ${thermalBudget.targetFpsMax}\u00A0fps$powerSaveSuffix",
-                    bg = Color(0xCC111317),
-                    fg = thermalColor,
-                )
+
+                // Fase solar actual (acceso directo a Hora Dorada)
                 val minuteBucket = remember { System.currentTimeMillis() / 60_000L }
                 val solarPos = remember(prefs.observerLatDeg, prefs.observerLonDeg, minuteBucket) {
                     SolarCalculator.solarPosition(Instant.now(), prefs.observerLatDeg, prefs.observerLonDeg)
@@ -551,16 +612,70 @@ fun LiveFramingScreen(
                         LightPhase.NIGHT -> R.string.sun_phase_night
                     }
                 )
-                val solarFg = when (solarPos.phase) {
-                    LightPhase.GOLDEN_HOUR -> Color(0xFFF5A623)
-                    LightPhase.BLUE_HOUR -> Color(0xFF56B4E9)
-                    LightPhase.DAYLIGHT -> Color(0xFFECEFF4)
-                    else -> Color(0xFF9AA5B4)
+                val solarTint = when (solarPos.phase) {
+                    LightPhase.GOLDEN_HOUR -> OpticalPalette.OpticalAmber
+                    LightPhase.BLUE_HOUR -> OpticalPalette.PrecisionCyan
+                    LightPhase.DAYLIGHT -> OpticalPalette.BoneWhite
+                    else -> OpticalPalette.MutedSilver
+                }
+                Surface(
+                    onClick = onOpenSolarSchedule,
+                    color = OpticalPalette.GlassPill,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+                    modifier = Modifier.testTag("visor_solar_pill"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            imageVector = OpticalIcons.LightAndSun,
+                            contentDescription = null,
+                            tint = solarTint,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = solarPhaseLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = solarTint,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+
+                // Botón '?' para reabrir la guía visual de 3 pasos
+                Surface(
+                    onClick = onOpenQuickGuide,
+                    color = OpticalPalette.GlassPill,
+                    shape = CircleShape,
+                    border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+                    modifier = Modifier.size(36.dp).testTag("visor_help_btn"),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = OpticalIcons.HelpCircle,
+                            contentDescription = stringResource(R.string.visor_help_cd),
+                            tint = OpticalPalette.MutedSilver,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+
+            // Alertas solo por excepción (nada de LEVEL_3 ni fps nominales estorbando)
+            if (thermalBudget.level.severity >= ThermalLevel.MODERATE.severity) {
+                val warnColor = if (thermalBudget.level.severity >= ThermalLevel.SEVERE.severity) {
+                    OpticalPalette.AlertRed
+                } else {
+                    OpticalPalette.OpticalAmber
                 }
                 StatusPill(
-                    text = "☀ ${ltrIsolate("${fmt(solarPos.elevationDeg, 0)}° · ${fmt(solarPos.azimuthDeg, 0)}°\u00A0${solarPos.compass8}")} · $solarPhaseLabel",
-                    bg = Color(0xCC111317),
-                    fg = solarFg,
+                    text = "$thermalLabel · ${thermalBudget.targetFpsMax}\u00A0fps",
+                    bg = OpticalPalette.GlassPill,
+                    fg = warnColor,
                 )
             }
 
@@ -571,16 +686,16 @@ fun LiveFramingScreen(
                         mapping.missingHorizontalDeg,
                         mapping.missingVerticalDeg,
                     ),
-                    bg = Color(0xDD4A1414),
-                    fg = Color(0xFFFFB4B4),
+                    bg = OpticalPalette.AlertRedContainer.copy(alpha = 0.92f),
+                    fg = Color(0xFFFFC4C4),
                 )
             }
 
             if (!lockIntact) {
                 StatusPill(
                     text = stringResource(R.string.visor_lens_unlocked),
-                    bg = Color(0xDD5A3B00),
-                    fg = Color(0xFFFFE082),
+                    bg = OpticalPalette.AmberContainer.copy(alpha = 0.92f),
+                    fg = OpticalPalette.OnAmberContainer,
                 )
             }
 
@@ -588,31 +703,33 @@ fun LiveFramingScreen(
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     StatusPill(
                         text = "${stringResource(R.string.visor_level_ok)} ${ltrIsolate("${fmt(levelReading.rollDeg.toDouble(), 1)}°")}",
-                        bg = Color(0xCC103A1B),
-                        fg = Color(0xFF81C784),
+                        bg = Color(0xCC102E1D),
+                        fg = OpticalPalette.LevelGreen,
                     )
                 }
             }
 
             if (effectiveOverlayMode == ViewfinderOverlayMode.FALSE_COLOR) {
                 Surface(
-                    color = Color(0xCC111317),
+                    color = OpticalPalette.GlassPill,
                     shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
                     modifier = Modifier.testTag("visor_ire_legend"),
                 ) {
                     Text(
                         text = stringResource(R.string.visor_ire_legend),
-                        color = Color(0xFFECEFF4),
+                        color = OpticalPalette.BoneWhite,
                         style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     )
                 }
             }
 
             if (effectiveOverlayMode == ViewfinderOverlayMode.BOKEH_PREVIEW) {
                 Surface(
-                    color = Color(0xCC111317),
+                    color = OpticalPalette.GlassPill,
                     shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, OpticalPalette.OpticalAmber.copy(alpha = 0.55f)),
                     modifier = Modifier.testTag("visor_bokeh_pill"),
                 ) {
                     Text(
@@ -621,9 +738,9 @@ fun LiveFramingScreen(
                             ltrIsolate(fmt(bokehParams.blurDiskMm, 2)),
                             ltrIsolate(fmt(effectiveOptics.aperture, 1)),
                         ),
-                        color = Color(0xFFF5A623),
+                        color = OpticalPalette.OpticalAmber,
                         style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     )
                 }
             }
@@ -631,16 +748,16 @@ fun LiveFramingScreen(
             if (bokehThrottled && thermalBudget.allowGpuOverlays) {
                 StatusPill(
                     text = stringResource(R.string.visor_thermal_bokeh_paused),
-                    bg = Color(0xDD5A3B00),
-                    fg = Color(0xFFFFE082),
+                    bg = OpticalPalette.AmberContainer.copy(alpha = 0.92f),
+                    fg = OpticalPalette.OnAmberContainer,
                 )
             }
 
             if (assistThrottled) {
                 StatusPill(
                     text = stringResource(R.string.visor_thermal_assist_paused),
-                    bg = Color(0xDD5A3B00),
-                    fg = Color(0xFFFFE082),
+                    bg = OpticalPalette.AmberContainer.copy(alpha = 0.92f),
+                    fg = OpticalPalette.OnAmberContainer,
                 )
             }
 
@@ -652,10 +769,11 @@ fun LiveFramingScreen(
             }
         }
 
-        // 4. HUD inferior compacto (seguro hasta 200% font_scale) + panel desplegable de controles
+        // 4. Consola óptica inferior translúcida (lenguaje claro + 1 dial táctil activo + cápsulas)
         Surface(
-            color = Color(0xE6111317),
-            shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
+            color = OpticalPalette.GlassHud,
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+            border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
@@ -664,57 +782,41 @@ fun LiveFramingScreen(
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(top = 12.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("visor_controls_header")
-                        .clickable { controlsExpanded = !controlsExpanded },
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(
-                            "${camera.brand} ${camera.model} · ${fmt(focalMm, 0)}\u00A0mm f/${fmt(aperture, 1)}",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            "eq.\u00A0${fmt(eqFocal35, 0)}\u00A0mm · DoF\u00A0eq.\u00A0f/${fmt(eqDofF, 1)} · " +
-                                "FOV\u00A0${fmt(fov.horizontalDeg, 1)}°×${fmt(fov.verticalDeg, 1)}°",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Text(
-                        if (controlsExpanded) "▼\u00A0${stringResource(R.string.visor_controls_toggle)}"
-                        else "▲\u00A0${stringResource(R.string.visor_controls_toggle)}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.secondary,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
+                // Resumen inmediato en lenguaje humano: Zona nítida + Exposición sugerida
+                val nearStr = formatMeters(dof.nearLimitMm / 1000.0).replace(" ", "\u00A0")
+                val farStr = if (dof.isInfiniteFar) "∞" else formatMeters(dof.farLimitMm / 1000.0).replace(" ", "\u00A0")
 
-                // Métricas DoF + EV que refluyen limpiamente en fuentes grandes
                 FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    HudMetric("H", formatMeters(dof.hyperfocalMm / 1000.0).replace(" ", "\u00A0"))
-                    HudMetric("Dn", formatMeters(dof.nearLimitMm / 1000.0).replace(" ", "\u00A0"))
-                    HudMetric("Df", if (dof.isInfiniteFar) "∞" else formatMeters(dof.farLimitMm / 1000.0).replace(" ", "\u00A0"))
-                    HudMetric("EV100", liveMeta?.ev100?.let { fmt(it, 1) } ?: "—")
-                    if (quickRec != null) {
+                    Text(
+                        text = stringResource(
+                            R.string.visor_sharp_zone,
+                            ltrIsolate(nearStr),
+                            ltrIsolate(farStr),
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = OpticalPalette.LevelGreen,
+                    )
+
+                    val rightSummary = if (quickRec != null) {
                         val shutterNbsp = quickRec.shutterLabel.replace(" ", "\u00A0")
-                        HudMetric(stringResource(R.string.visor_hud_sug), "$shutterNbsp\u00A0·\u00A0ISO\u00A0${quickRec.iso}")
+                        ltrIsolate("$shutterNbsp · ISO\u00A0${quickRec.iso}")
+                    } else {
+                        ltrIsolate("eq.\u00A0${fmt(eqFocal35, 0)}\u00A0mm")
                     }
+                    Text(
+                        text = rightSummary,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = OpticalPalette.BoneWhite,
+                    )
                 }
 
                 if (diffLimited) {
@@ -726,46 +828,69 @@ fun LiveFramingScreen(
                         ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
 
-                AnimatedVisibility(visible = controlsExpanded) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Spacer(Modifier.height(2.dp))
-                        if (entry.lens.focalLengthMm.min < entry.lens.focalLengthMm.max) {
-                            Text(
-                                stringResource(R.string.visor_focal_label, fmt(focalMm, 0)),
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                            Slider(
-                                value = focalMm.toFloat(),
-                                onValueChange = { onFocalChange(it.toDouble()) },
-                                valueRange = entry.lens.focalLengthMm.min.toFloat()..entry.lens.focalLengthMm.max.toFloat(),
-                                modifier = Modifier.edgeSafeSlider().testTag("visor_focal_slider"),
-                            )
-                        }
-                        Text(
-                            stringResource(R.string.visor_aperture_label, fmt(aperture, 1), fmt(minF, 1)),
-                            style = MaterialTheme.typography.labelSmall,
-                        )
-                        Slider(
-                            value = aperture.toFloat().coerceIn(minF.toFloat(), maxF.toFloat()),
-                            onValueChange = { onApertureChange(it.toDouble()) },
-                            valueRange = minF.toFloat()..maxF.toFloat(),
-                            modifier = Modifier.edgeSafeSlider().testTag("visor_aperture_slider"),
-                        )
-                        Text(
-                            stringResource(R.string.visor_focus_label, ltrIsolate(formatMeters(focusDistanceM))),
-                            style = MaterialTheme.typography.labelSmall,
-                        )
-                        Slider(
-                            value = focusDistanceM.toFloat().coerceIn(entry.lens.minFocusDistanceM.toFloat(), 20f),
-                            onValueChange = { onFocusDistanceChange(it.toDouble()) },
-                            valueRange = entry.lens.minFocusDistanceM.toFloat()..20f,
-                            modifier = Modifier.edgeSafeSlider().testTag("visor_focus_slider"),
-                        )
+                // Único dial táctil activo a la vez (patrón Halide / AgBr en open-ui)
+                AnimatedVisibility(
+                    visible = activeDial == ActiveVisorDial.FOCAL && isZoomLens,
+                    enter = panelEnter,
+                    exit = panelExit,
+                ) {
+                    TactileLensDial(
+                        label = stringResource(R.string.visor_focal_label, fmt(focalMm, 0)),
+                        valueText = "${fmt(focalMm, 0)} mm (eq. ${fmt(eqFocal35, 0)})",
+                        value = focalMm.toFloat(),
+                        valueRange = entry.lens.focalLengthMm.min.toFloat()..entry.lens.focalLengthMm.max.toFloat(),
+                        fineStep = 1f,
+                        onValueChange = { onFocalChange(it.toDouble()) },
+                        dialTag = "visor_focal_slider",
+                    )
+                }
 
-                        // Orientación del encuadre simulado (cuerpo horizontal/vertical/auto)
+                AnimatedVisibility(
+                    visible = activeDial == ActiveVisorDial.APERTURE,
+                    enter = panelEnter,
+                    exit = panelExit,
+                ) {
+                    TactileLensDial(
+                        label = stringResource(R.string.visor_aperture_label, fmt(aperture, 1), fmt(minF, 1)),
+                        valueText = "f/${fmt(aperture, 1)}",
+                        value = aperture.toFloat().coerceIn(minF.toFloat(), maxF.toFloat()),
+                        valueRange = minF.toFloat()..maxF.toFloat(),
+                        fineStep = 0.3f,
+                        onValueChange = { onApertureChange(it.toDouble()) },
+                        dialTag = "visor_aperture_slider",
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = activeDial == ActiveVisorDial.FOCUS,
+                    enter = panelEnter,
+                    exit = panelExit,
+                ) {
+                    TactileLensDial(
+                        label = stringResource(R.string.visor_focus_label, ltrIsolate(formatMeters(focusDistanceM))),
+                        valueText = formatMeters(focusDistanceM),
+                        value = focusDistanceM.toFloat().coerceIn(entry.lens.minFocusDistanceM.toFloat(), 20f),
+                        valueRange = entry.lens.minFocusDistanceM.toFloat()..20f,
+                        fineStep = 0.25f,
+                        onValueChange = { onFocusDistanceChange(it.toDouble()) },
+                        dialTag = "visor_focus_slider",
+                    )
+                }
+
+                // Bandeja compacta de herramientas visuales (Guías, Aspecto, GPU, Escena, Lente físico)
+                AnimatedVisibility(
+                    visible = toolsTrayOpen,
+                    enter = panelEnter,
+                    exit = panelExit,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -774,7 +899,7 @@ fun LiveFramingScreen(
                             Text(
                                 stringResource(R.string.visor_frame_orientation),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = OpticalPalette.MutedSilver,
                             )
                             SimulatedFrameOrientation.entries.forEach { orient ->
                                 val label = when (orient) {
@@ -790,7 +915,6 @@ fun LiveFramingScreen(
                             }
                         }
 
-                        // Selector de guía y aspecto
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -841,7 +965,6 @@ fun LiveFramingScreen(
                             )
                         }
 
-                        // Asistencia GPU (OpenGL ES 3.0): Peaking / Zebras / False Color
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -850,7 +973,7 @@ fun LiveFramingScreen(
                             Text(
                                 stringResource(R.string.visor_gpu_label),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = OpticalPalette.MutedSilver,
                                 modifier = Modifier.align(Alignment.CenterVertically),
                             )
                             val gpuModes = listOf(
@@ -870,7 +993,6 @@ fun LiveFramingScreen(
                             }
                         }
 
-                        // Análisis de escena en vivo (histograma 32-bins, luz y balance de encuadre)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -887,12 +1009,11 @@ fun LiveFramingScreen(
                             Text(
                                 stringResource(R.string.visor_scene_assist_toggle),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color.White,
+                                color = OpticalPalette.BoneWhite,
                             )
                             Switch(checked = prefs.sceneAssistEnabled, onCheckedChange = null)
                         }
 
-                        // Selector de lente físico (Auto vs fijado manual)
                         if (report.backLenses.size > 1) {
                             Row(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -915,8 +1036,263 @@ fun LiveFramingScreen(
                         }
                     }
                 }
+
+                // 3 Cápsulas primarias del lente (Focal · Apertura · Enfoque)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    LensParameterCapsule(
+                        title = stringResource(R.string.visor_capsule_focal),
+                        valueText = "${fmt(focalMm, 0)} mm",
+                        selected = activeDial == ActiveVisorDial.FOCAL,
+                        enabled = isZoomLens,
+                        onClick = {
+                            toolsTrayOpen = false
+                            activeDial = if (activeDial == ActiveVisorDial.FOCAL) {
+                                ActiveVisorDial.NONE
+                            } else {
+                                ActiveVisorDial.FOCAL
+                            }
+                        },
+                        modifier = Modifier.weight(1f).testTag("visor_capsule_focal"),
+                    )
+                    LensParameterCapsule(
+                        title = stringResource(R.string.visor_capsule_aperture),
+                        valueText = "f/${fmt(aperture, 1)}",
+                        selected = activeDial == ActiveVisorDial.APERTURE,
+                        onClick = {
+                            toolsTrayOpen = false
+                            activeDial = if (activeDial == ActiveVisorDial.APERTURE) {
+                                ActiveVisorDial.NONE
+                            } else {
+                                ActiveVisorDial.APERTURE
+                            }
+                        },
+                        modifier = Modifier.weight(1f).testTag("visor_capsule_aperture"),
+                    )
+                    LensParameterCapsule(
+                        title = stringResource(R.string.visor_capsule_focus),
+                        valueText = formatMeters(focusDistanceM),
+                        selected = activeDial == ActiveVisorDial.FOCUS,
+                        onClick = {
+                            toolsTrayOpen = false
+                            activeDial = if (activeDial == ActiveVisorDial.FOCUS) {
+                                ActiveVisorDial.NONE
+                            } else {
+                                ActiveVisorDial.FOCUS
+                            }
+                        },
+                        modifier = Modifier.weight(1f).testTag("visor_capsule_focus"),
+                    )
+                }
+
+                // Barra inferior de acciones secundarias: Ajustes visuales (Guías/GPU) + Detalles ópticos
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ConsoleActionButton(
+                        icon = OpticalIcons.ToolsLayers,
+                        label = stringResource(R.string.visor_tools_btn),
+                        active = toolsTrayOpen,
+                        onClick = {
+                            activeDial = ActiveVisorDial.NONE
+                            toolsTrayOpen = !toolsTrayOpen
+                        },
+                        modifier = Modifier.weight(1f).testTag("visor_controls_header"),
+                    )
+                    ConsoleActionButton(
+                        icon = OpticalIcons.OpticsRuler,
+                        label = stringResource(R.string.visor_details_btn),
+                        active = showOpticsSheet,
+                        onClick = { showOpticsSheet = true },
+                        modifier = Modifier.weight(1f).testTag("visor_optics_details_btn"),
+                    )
+                }
             }
         }
+    }
+
+    // Hoja deslizable: Cambio rápido de Kit / Cámara / Lente (inspirado en DJI Mimo / Apple Camera)
+    if (showQuickGearSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showQuickGearSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
+            containerColor = OpticalPalette.AnodizedSurface,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    stringResource(R.string.visor_quick_gear_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+
+                if (repository.kits.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.gear_section_kits),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = OpticalPalette.MutedSilver,
+                    )
+                    repository.kits.forEach { kit ->
+                        val camObj = repository.findCamera(kit.camera)
+                        val camName = camObj?.let { "${it.brand} ${it.model}" } ?: kit.camera
+                        val firstLens = kit.lenses.firstOrNull() ?: CatalogRepository.DEFAULT_LENS_ID
+                        val lensName = repository.findLens(firstLens)?.model ?: firstLens
+                        val isActive = prefs.selectedCameraId == kit.camera && kit.lenses.contains(prefs.selectedLensId)
+                        Surface(
+                            onClick = {
+                                onActivateKit(kit.camera, firstLens, kit.adapters.firstOrNull())
+                                showQuickGearSheet = false
+                            },
+                            color = if (isActive) OpticalPalette.AmberContainer else OpticalPalette.MachinedElevated,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isActive) OpticalPalette.OpticalAmber else OpticalPalette.HairlineBorder,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    kit.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isActive) OpticalPalette.OpticalAmber else OpticalPalette.BoneWhite,
+                                )
+                                Text(
+                                    "$camName · $lensName",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OpticalPalette.MutedSilver,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    stringResource(R.string.gear_tab_lenses),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = OpticalPalette.MutedSilver,
+                )
+                compatibleLenses.forEach { compat ->
+                    val selected = compat.lens.id == entry.lens.id && compat.adapter?.id == entry.adapter?.id
+                    val adapterSuffix = compat.adapter?.let { " · ${it.model}" } ?: ""
+                    Surface(
+                        onClick = {
+                            onLensSelected(compat)
+                            showQuickGearSheet = false
+                        },
+                        color = if (selected) OpticalPalette.AmberContainer else OpticalPalette.MachinedElevated,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) OpticalPalette.OpticalAmber else OpticalPalette.HairlineBorder,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = "${compat.lens.brand} ${compat.lens.model}$adapterSuffix",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (selected) OpticalPalette.OpticalAmber else OpticalPalette.BoneWhite,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+
+    // Hoja deslizable: Detalles ópticos y calculadora completa (antigua pestaña Óptica integrada)
+    if (showOpticsSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showOpticsSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = OpticalPalette.AnodizedSurface,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                CalculatorScreen(
+                    repository = repository,
+                    selectedCamera = camera,
+                    compatibleLenses = compatibleLenses,
+                    selectedEntry = entry,
+                    focalMm = focalMm,
+                    aperture = aperture,
+                    focusDistanceM = focusDistanceM,
+                    cocCriterion = prefs.cocCriterion,
+                    onCameraSelected = onCameraSelected,
+                    onLensSelected = onLensSelected,
+                    onFocalChange = onFocalChange,
+                    onApertureChange = onApertureChange,
+                    onFocusDistanceChange = onFocusDistanceChange,
+                    onCocCriterionChange = onCocCriterionChange,
+                    cameraReport = report,
+                    scrollable = false,
+                )
+                Spacer(Modifier.height(20.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConsoleActionButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        color = if (active) OpticalPalette.AmberContainer else OpticalPalette.MachinedElevated,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, if (active) OpticalPalette.OpticalAmber else OpticalPalette.HairlineBorder),
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (active) OpticalPalette.OpticalAmber else OpticalPalette.MutedSilver,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                color = if (active) OpticalPalette.OpticalAmber else OpticalPalette.BoneWhite,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+private fun compactLensLabel(lens: LensSpec): String {
+    val fMin = lens.focalLengthMm.min
+    val fMax = lens.focalLengthMm.max
+    return if (fMin < fMax) {
+        "${fmt(fMin, 0)}-${fmt(fMax, 0)}mm"
+    } else {
+        "${fmt(fMin, 0)}mm"
     }
 }
 
@@ -963,7 +1339,6 @@ private fun FramingOverlayCanvas(
         val right = left + frameW
         val bottom = top + frameH
 
-        // Máscara exterior semitransparente alrededor del marco simulado
         val maskColor = Color(0x88000000)
         drawRect(color = maskColor, topLeft = Offset.Zero, size = Size(w, top))
         drawRect(color = maskColor, topLeft = Offset(0f, bottom), size = Size(w, h - bottom))
@@ -972,13 +1347,13 @@ private fun FramingOverlayCanvas(
 
         val borderColor = when {
             !lockIntact -> Color(0xFFFFB74D)
-            exceeded -> Color(0xFFFF6B6B)
-            else -> Color(0xFFF5A623)
+            exceeded -> OpticalPalette.AlertRed
+            else -> OpticalPalette.OpticalAmber
         }
         val stroke = if (exceeded) {
             Stroke(width = 3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f), 0f))
         } else {
-            Stroke(width = 3f)
+            Stroke(width = 3.2f)
         }
         drawRect(
             color = borderColor,
@@ -987,7 +1362,6 @@ private fun FramingOverlayCanvas(
             style = stroke,
         )
 
-        // Máscara de aspecto cinematográfico dentro del marco
         val maskRatio = aspectMask.ratio
         if (maskRatio != null) {
             val frameAspect = frameW / frameH.coerceAtLeast(1f)
@@ -1004,28 +1378,27 @@ private fun FramingOverlayCanvas(
             }
         }
 
-        // Guías de composición
-        val guideColor = Color(0x77FFFFFF)
+        val guideColor = Color(0x70FFFFFF)
         when (guide) {
             CompositionGuide.NONE -> Unit
             CompositionGuide.RULE_OF_THIRDS -> {
                 for (i in 1..2) {
                     val x = left + frameW * (i / 3f)
                     val y = top + frameH * (i / 3f)
-                    drawLine(guideColor, Offset(x, top), Offset(x, bottom), 1.5f)
-                    drawLine(guideColor, Offset(left, y), Offset(right, y), 1.5f)
+                    drawLine(guideColor, Offset(x, top), Offset(x, bottom), 1.4f)
+                    drawLine(guideColor, Offset(left, y), Offset(right, y), 1.4f)
                 }
             }
             CompositionGuide.GOLDEN_RATIO -> {
                 val phi = 0.381966f
-                drawLine(guideColor, Offset(left + frameW * phi, top), Offset(left + frameW * phi, bottom), 1.5f)
-                drawLine(guideColor, Offset(left + frameW * (1f - phi), top), Offset(left + frameW * (1f - phi), bottom), 1.5f)
-                drawLine(guideColor, Offset(left, top + frameH * phi), Offset(right, top + frameH * phi), 1.5f)
-                drawLine(guideColor, Offset(left, top + frameH * (1f - phi)), Offset(right, top + frameH * (1f - phi)), 1.5f)
+                drawLine(guideColor, Offset(left + frameW * phi, top), Offset(left + frameW * phi, bottom), 1.4f)
+                drawLine(guideColor, Offset(left + frameW * (1f - phi), top), Offset(left + frameW * (1f - phi), bottom), 1.4f)
+                drawLine(guideColor, Offset(left, top + frameH * phi), Offset(right, top + frameH * phi), 1.4f)
+                drawLine(guideColor, Offset(left, top + frameH * (1f - phi)), Offset(right, top + frameH * (1f - phi)), 1.4f)
             }
             CompositionGuide.DIAGONALS -> {
-                drawLine(guideColor, Offset(left, top), Offset(right, bottom), 1.5f)
-                drawLine(guideColor, Offset(right, top), Offset(left, bottom), 1.5f)
+                drawLine(guideColor, Offset(left, top), Offset(right, bottom), 1.4f)
+                drawLine(guideColor, Offset(right, top), Offset(left, bottom), 1.4f)
             }
             CompositionGuide.CENTER_CROSS -> {
                 val cx = left + frameW / 2f
@@ -1035,7 +1408,6 @@ private fun FramingOverlayCanvas(
             }
         }
 
-        // Zonas seguras (90 % acción / 80 % título)
         if (showSafeZones) {
             val dash = Stroke(1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f))
             drawRect(
@@ -1052,7 +1424,6 @@ private fun FramingOverlayCanvas(
             )
         }
 
-        // Retícula de medición puntual (12 %)
         if (showSpotReticle) {
             val radius = minOf(w, h) * 0.06f
             drawCircle(
@@ -1063,7 +1434,6 @@ private fun FramingOverlayCanvas(
             )
         }
 
-        // Caja de sujeto sugerida por saliencia (:core:vision)
         if (subjectRoi != null) {
             val rx = subjectRoi.left * w
             val ry = subjectRoi.top * h
@@ -1080,24 +1450,22 @@ private fun FramingOverlayCanvas(
             )
         }
 
-        // Retícula objetivo de foco táctil para simulación de Bokeh
         if (bokehFocusTarget != null) {
             val cx = bokehFocusTarget.x * w
             val cy = bokehFocusTarget.y * h
             val radius = minOf(w, h) * 0.065f
             drawCircle(
-                color = Color(0xEEF5A623),
+                color = OpticalPalette.OpticalAmber,
                 radius = radius,
                 center = Offset(cx, cy),
                 style = Stroke(width = 3f),
             )
-            drawLine(Color(0xEEF5A623), Offset(cx - 10f, cy), Offset(cx + 10f, cy), 2f)
-            drawLine(Color(0xEEF5A623), Offset(cx, cy - 10f), Offset(cx, cy + 10f), 2f)
+            drawLine(OpticalPalette.OpticalAmber, Offset(cx - 10f, cy), Offset(cx + 10f, cy), 2f)
+            drawLine(OpticalPalette.OpticalAmber, Offset(cx, cy - 10f), Offset(cx, cy + 10f), 2f)
         }
 
-        // Nivel electrónico central (solo cuando el feed activo no tiene botón central)
         if (showHorizonLevel && levelReading.available) {
-            val levelColor = if (abs(levelReading.rollDeg) <= 0.5f) Color(0xFF81C784) else Color(0xAAFFFFFF)
+            val levelColor = if (abs(levelReading.rollDeg) <= 0.5f) OpticalPalette.LevelGreen else Color(0xAAFFFFFF)
             val cx = w / 2f
             val cy = h / 2f
             val halfSpan = minOf(w, h) * 0.14f
@@ -1111,7 +1479,11 @@ private fun FramingOverlayCanvas(
 
 @Composable
 private fun StatusPill(text: String, bg: Color, fg: Color) {
-    Surface(color = bg, shape = RoundedCornerShape(10.dp)) {
+    Surface(
+        color = bg,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
+    ) {
         Text(
             text = text,
             color = fg,
@@ -1123,44 +1495,24 @@ private fun StatusPill(text: String, bg: Color, fg: Color) {
 }
 
 @Composable
-private fun HudMetric(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.Start) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            color = Color(0xFF9AA5B4),
-            maxLines = 1,
-            softWrap = false,
-        )
-        Text(
-            ltrIsolate(value),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = Color.White,
-            maxLines = 1,
-            softWrap = false,
-        )
-    }
-}
-
-@Composable
 private fun SceneAssistCard(
     analysis: SceneAnalysisResult?,
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = Color(0xCC111317),
-        shape = RoundedCornerShape(10.dp),
+        color = OpticalPalette.GlassPill,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, OpticalPalette.HairlineBorder),
         modifier = modifier,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (analysis == null) {
                 Text(
                     text = stringResource(R.string.visor_scene_analyzing),
-                    color = Color(0xFF56B4E9),
+                    color = OpticalPalette.PrecisionCyan,
                     style = MaterialTheme.typography.labelSmall,
                 )
             } else {
@@ -1201,7 +1553,7 @@ private fun SceneAssistCard(
                         frameLabel,
                         analysis.highlightClipPct,
                     ),
-                    color = Color(0xFFECEFF4),
+                    color = OpticalPalette.BoneWhite,
                     style = MaterialTheme.typography.labelSmall,
                 )
                 MiniHistogramCanvas(
@@ -1225,9 +1577,9 @@ private fun MiniHistogramCanvas(
             val norm = (value / 100f).coerceIn(0f, 1f)
             val barH = norm * size.height
             val color = when {
-                idx >= bins - 2 && norm > 0.08f -> Color(0xFFFF6B6B)
-                idx <= 1 && norm > 0.12f -> Color(0xFF56B4E9)
-                else -> Color(0xCCF5A623)
+                idx >= bins - 2 && norm > 0.08f -> OpticalPalette.AlertRed
+                idx <= 1 && norm > 0.12f -> OpticalPalette.PrecisionCyan
+                else -> OpticalPalette.OpticalAmber.copy(alpha = 0.85f)
             }
             drawRect(
                 color = color,

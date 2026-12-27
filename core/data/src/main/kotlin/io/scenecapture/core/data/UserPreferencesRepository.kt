@@ -64,6 +64,7 @@ data class UserPreferences(
     val observerLocationLabel: String = "Ciudad de Panamá",
     val overlayMode: ViewfinderOverlayMode = ViewfinderOverlayMode.OFF,
     val sceneAssistEnabled: Boolean = false,
+    val onboardingCompleted: Boolean = false,
 )
 
 /** Preferencias persistentes de campo gestionadas con Jetpack DataStore. */
@@ -104,6 +105,7 @@ class UserPreferencesRepository(
                 ViewfinderOverlayMode.valueOf(p[KEY_OVERLAY_MODE] ?: ViewfinderOverlayMode.OFF.name)
             }.getOrDefault(ViewfinderOverlayMode.OFF),
             sceneAssistEnabled = p[KEY_SCENE_ASSIST] ?: false,
+            onboardingCompleted = p[KEY_ONBOARDING_DONE] ?: false,
         )
     }
 
@@ -186,6 +188,10 @@ class UserPreferencesRepository(
         dataStore.edit { it[KEY_SCENE_ASSIST] = enabled }
     }
 
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        dataStore.edit { it[KEY_ONBOARDING_DONE] = completed }
+    }
+
     private companion object {
         val KEY_CAMERA_ID = stringPreferencesKey("selected_camera_id")
         val KEY_LENS_ID = stringPreferencesKey("selected_lens_id")
@@ -205,5 +211,6 @@ class UserPreferencesRepository(
         val KEY_OBSERVER_LABEL = stringPreferencesKey("observer_location_label")
         val KEY_OVERLAY_MODE = stringPreferencesKey("viewfinder_overlay_mode")
         val KEY_SCENE_ASSIST = booleanPreferencesKey("scene_assist_enabled")
+        val KEY_ONBOARDING_DONE = booleanPreferencesKey("onboarding_completed")
     }
 }

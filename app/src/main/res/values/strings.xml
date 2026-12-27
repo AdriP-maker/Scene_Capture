@@ -3,9 +3,10 @@
     <string name="app_name">Scene Capture</string>
     <string name="nav_visor">Visor</string>
     <string name="nav_optics">Óptica</string>
-    <string name="nav_meter">Exposímetro</string>
+    <string name="nav_meter">Luz y Sol</string>
     <string name="nav_meter_short">Luz</string>
-    <string name="nav_gear">Equipo</string>
+    <string name="nav_gear">Mi Equipo</string>
+    <string name="nav_gear_short">Equipo</string>
 
     <string name="action_grant_camera">Conceder cámara</string>
     <string name="action_refresh">Actualizar</string>
@@ -170,4 +171,38 @@
     <string name="gear_hw_standard">Estándar</string>
     <string name="gear_field_max_f">f/ máx</string>
     <string name="gear_field_optical_factor">Factor óptico</string>
+
+    <string name="onboard_skip">Saltar</string>
+    <string name="onboard_back">Atrás</string>
+    <string name="onboard_next">Siguiente</string>
+    <string name="onboard_start">Empezar a encuadrar</string>
+    <string name="onboard_step1_title">Elige tu cámara y lente real</string>
+    <string name="onboard_step1_body">Toca la píldora superior para seleccionar tu cuerpo (ej. Canon EOS R100, Sony, Hasselblad) o lentes vintage adaptados.</string>
+    <string name="onboard_step2_title">Encuadra con el marco ámbar</string>
+    <string name="onboard_step2_body">El teléfono fija su lente físico y dibuja exactamente lo que verá tu cámara real para saber dónde ubicarte antes de montar el trípode.</string>
+    <string name="onboard_step3_title">Copia zona nítida y exposición</string>
+    <string name="onboard_step3_body">Gira el dial táctil de focal, apertura o distancia y lee al instante el rango enfocado y la exposición sugerida.</string>
+
+    <string name="visor_sharp_zone">Nítido: %1$s – %2$s</string>
+    <string name="visor_capsule_focal">Focal</string>
+    <string name="visor_capsule_aperture">Apertura</string>
+    <string name="visor_capsule_focus">Enfoque</string>
+    <string name="visor_tools_btn">Ajustes</string>
+    <string name="visor_details_btn">Detalles</string>
+    <string name="visor_quick_gear_title">Cambio rápido de equipo</string>
+    <string name="visor_optics_sheet_title">Detalles ópticos y calculadora</string>
+    <string name="visor_help_cd">Guía rápida</string>
+
+    <string name="meter_tab_light">Luz</string>
+    <string name="meter_tab_golden">Hora Dorada</string>
+    <string name="meter_col_shutter">Velocidad</string>
+    <string name="meter_pro_cal_header">Calibración Pro del sensor</string>
+    <string name="sun_coords_toggle">Coordenadas manuales (Lat / Lon)</string>
+
+    <string name="gear_section_kits">Mis Kits</string>
+    <string name="gear_section_catalog">Catálogo</string>
+    <string name="gear_section_phone">Teléfono</string>
+    <string name="gear_active_badge">ACTIVO</string>
+    <string name="gear_backup_title">Respaldo local (.scbundle)</string>
+    <string name="gear_offline_footer">Scene Capture %1$s · %2$s · 100 %% Offline (GPL-3.0)</string>
 </resources>
