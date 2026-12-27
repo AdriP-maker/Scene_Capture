@@ -26,6 +26,12 @@ object OpticalPalette {
     val SubtleBorder = Color(0x4D38383A)
     val GlassHud = Color(0xEB161618)
     val GlassPill = Color(0xBF1C1C1E)
+    val GlassConsole = Color(0xDE141416)
+    val BottomBarGlass = Color(0xF00B0B0D)
+    val SpecularRim = Color(0x1CFFFFFF)
+    val CardRim = Color(0x14FFFFFF)
+    val LensChipBg = Color(0xFF242428)
+    val ActiveGreenPillBg = Color(0x2E30D158)
 
     val WarmIvory = Color(0xFFF5F3EE)
     val InkOnIvory = Color(0xFF111113)

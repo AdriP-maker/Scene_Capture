@@ -14,6 +14,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -72,6 +73,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -186,9 +188,10 @@ fun LiveFramingScreen(
 
     val sensorW: Double
     val sensorH: Double
-    if (entry.requiresCropMode && !camera.cropModes.isNullOrEmpty()) {
-        sensorW = camera.cropModes!!.first().widthMm
-        sensorH = camera.cropModes!!.first().heightMm
+    val firstCropMode = camera.cropModes?.firstOrNull()
+    if (entry.requiresCropMode && firstCropMode != null) {
+        sensorW = firstCropMode.widthMm
+        sensorH = firstCropMode.heightMm
     } else {
         sensorW = camera.sensor.widthMm
         sensorH = camera.sensor.heightMm
@@ -572,6 +575,7 @@ fun LiveFramingScreen(
                     onClick = { showQuickGearSheet = true },
                     color = OpticalPalette.GlassPill,
                     shape = CircleShape,
+                    border = BorderStroke(0.5.dp, OpticalPalette.SpecularRim),
                     modifier = Modifier.weight(1f).testTag("visor_kit_switcher"),
                 ) {
                     Row(
@@ -621,6 +625,7 @@ fun LiveFramingScreen(
                     onClick = onOpenSolarSchedule,
                     color = OpticalPalette.GlassPill,
                     shape = CircleShape,
+                    border = BorderStroke(0.5.dp, OpticalPalette.SpecularRim),
                     modifier = Modifier.testTag("visor_solar_pill"),
                 ) {
                     Row(
@@ -649,6 +654,7 @@ fun LiveFramingScreen(
                     onClick = onOpenQuickGuide,
                     color = OpticalPalette.GlassPill,
                     shape = CircleShape,
+                    border = BorderStroke(0.5.dp, OpticalPalette.SpecularRim),
                     modifier = Modifier.size(36.dp).testTag("visor_help_btn"),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -764,23 +770,25 @@ fun LiveFramingScreen(
             }
         }
 
-        // 4. Consola óptica inferior translúcida estilo cuna Apple (28 dp, sin borde)
+        // 4. Consola óptica inferior flotante de vidrio oscuro (fiel a `stitch_v060_visor.png`)
         Surface(
-            color = OpticalPalette.GlassHud,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            color = OpticalPalette.GlassConsole,
+            shape = RoundedCornerShape(28.dp),
+            border = BorderStroke(0.5.dp, OpticalPalette.SpecularRim),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp)
                 .heightIn(max = hudMaxHeight),
         ) {
             // unslop-anything-ignore unvirtualized-list -- bounded enum chips (≤5 items per row) inside compact console drawer
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(top = 14.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(top = 12.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // Resumen inmediato en lenguaje humano: Zona nítida + Exposición sugerida
+                // Resumen inmediato en lenguaje humano: Zona nítida + Exposición sugerida tabular
                 val nearStr = formatMeters(dof.nearLimitMm / 1000.0).replace(" ", "\u00A0")
                 val farStr = if (dof.isInfiniteFar) "∞" else formatMeters(dof.farLimitMm / 1000.0).replace(" ", "\u00A0")
 
@@ -789,16 +797,27 @@ fun LiveFramingScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(
-                        text = stringResource(
-                            R.string.visor_sharp_zone,
-                            ltrIsolate(nearStr),
-                            ltrIsolate(farStr),
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = OpticalPalette.LevelGreen,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Surface(
+                            color = OpticalPalette.LevelGreen,
+                            shape = CircleShape,
+                            // unslop-anything-ignore status-dot -- live in-focus indicator paired with 'Nítido:' text label
+                            modifier = Modifier.size(7.dp),
+                        ) {}
+                        Text(
+                            text = stringResource(
+                                R.string.visor_sharp_zone,
+                                ltrIsolate(nearStr),
+                                ltrIsolate(farStr),
+                            ),
+                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace),
+                            fontWeight = FontWeight.SemiBold,
+                            color = OpticalPalette.LevelGreen,
+                        )
+                    }
 
                     val rightSummary = if (quickRec != null) {
                         val shutterNbsp = quickRec.shutterLabel.replace(" ", "\u00A0")
@@ -808,7 +827,7 @@ fun LiveFramingScreen(
                     }
                     Text(
                         text = rightSummary,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace),
                         fontWeight = FontWeight.Bold,
                         color = OpticalPalette.BoneWhite,
                     )
@@ -849,11 +868,13 @@ fun LiveFramingScreen(
                     enter = panelEnter,
                     exit = panelExit,
                 ) {
+                    val safeApLo = minOf(minF, maxF).toFloat()
+                    val safeApHi = maxOf(minF, maxF).toFloat()
                     TactileLensDial(
-                        label = stringResource(R.string.visor_aperture_label, fmt(aperture, 1), fmt(minF, 1)),
+                        label = stringResource(R.string.visor_aperture_label, fmt(aperture, 1), fmt(minOf(minF, maxF), 1)),
                         valueText = "f/${fmt(aperture, 1)}",
-                        value = aperture.toFloat().coerceIn(minF.toFloat(), maxF.toFloat()),
-                        valueRange = minF.toFloat()..maxF.toFloat(),
+                        value = aperture.toFloat().coerceIn(safeApLo, safeApHi),
+                        valueRange = safeApLo..safeApHi,
                         fineStep = 0.3f,
                         onValueChange = { onApertureChange(it.toDouble()) },
                         dialTag = "visor_aperture_slider",
@@ -865,11 +886,13 @@ fun LiveFramingScreen(
                     enter = panelEnter,
                     exit = panelExit,
                 ) {
+                    val safeMfdF = entry.lens.minFocusDistanceM.toFloat().takeIf { it.isFinite() && it > 0.01f } ?: 0.5f
+                    val focusHi = maxOf(20f, safeMfdF + 1f)
                     TactileLensDial(
                         label = stringResource(R.string.visor_focus_label, ltrIsolate(formatMeters(focusDistanceM))),
                         valueText = formatMeters(focusDistanceM),
-                        value = focusDistanceM.toFloat().coerceIn(entry.lens.minFocusDistanceM.toFloat(), 20f),
-                        valueRange = entry.lens.minFocusDistanceM.toFloat()..20f,
+                        value = focusDistanceM.toFloat().coerceIn(safeMfdF, focusHi),
+                        valueRange = safeMfdF..focusHi,
                         fineStep = 0.25f,
                         onValueChange = { onFocusDistanceChange(it.toDouble()) },
                         dialTag = "visor_focus_slider",
@@ -1086,10 +1109,10 @@ fun LiveFramingScreen(
                     )
                 }
 
-                // Barra inferior de acciones secundarias: Ajustes visuales (Guías/GPU) + Detalles ópticos
+                // Barra inferior de acciones secundarias compactas y centradas (stitch_v060_visor.png)
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                 ) {
                     ConsoleActionButton(
                         icon = OpticalIcons.ToolsLayers,
@@ -1099,14 +1122,14 @@ fun LiveFramingScreen(
                             activeDial = ActiveVisorDial.NONE
                             toolsTrayOpen = !toolsTrayOpen
                         },
-                        modifier = Modifier.weight(1f).testTag("visor_controls_header"),
+                        modifier = Modifier.testTag("visor_controls_header"),
                     )
                     ConsoleActionButton(
                         icon = OpticalIcons.OpticsRuler,
                         label = stringResource(R.string.visor_details_btn),
                         active = showOpticsSheet,
                         onClick = { showOpticsSheet = true },
-                        modifier = Modifier.weight(1f).testTag("visor_optics_details_btn"),
+                        modifier = Modifier.testTag("visor_optics_details_btn"),
                     )
                 }
             }
@@ -1256,12 +1279,13 @@ private fun ConsoleActionButton(
 ) {
     Surface(
         onClick = onClick,
-        color = if (active) OpticalPalette.MachinedHigh else OpticalPalette.MachinedElevated,
+        color = if (active) OpticalPalette.MachinedHigh else OpticalPalette.LensChipBg.copy(alpha = 0.88f),
         shape = CircleShape,
+        border = BorderStroke(0.5.dp, OpticalPalette.CardRim),
         modifier = modifier,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1350,9 +1374,9 @@ private fun FramingOverlayCanvas(
             else -> OpticalPalette.OpticalAmber
         }
         val stroke = if (exceeded) {
-            Stroke(width = 3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f), 0f))
+            Stroke(width = 2.6f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f), 0f))
         } else {
-            Stroke(width = 3.2f)
+            Stroke(width = 2.2f)
         }
         drawRect(
             color = borderColor,
@@ -1464,13 +1488,17 @@ private fun FramingOverlayCanvas(
         }
 
         if (showHorizonLevel && levelReading.available) {
-            val levelColor = if (abs(levelReading.rollDeg) <= 0.5f) OpticalPalette.LevelGreen else Color(0xAAFFFFFF)
+            val isFlat = abs(levelReading.rollDeg) <= 0.5f
+            val levelColor = if (isFlat) OpticalPalette.LevelGreen else Color(0xAAFFFFFF)
             val cx = w / 2f
             val cy = h / 2f
             val halfSpan = minOf(w, h) * 0.14f
             rotate(degrees = -levelReading.rollDeg.coerceIn(-45f, 45f), pivot = Offset(cx, cy)) {
-                drawLine(levelColor, Offset(cx - halfSpan, cy), Offset(cx - 18f, cy), 2.5f)
-                drawLine(levelColor, Offset(cx + 18f, cy), Offset(cx + halfSpan, cy), 2.5f)
+                drawLine(levelColor, Offset(cx - halfSpan, cy), Offset(cx - 18f, cy), 2.2f)
+                drawLine(levelColor, Offset(cx + 18f, cy), Offset(cx + halfSpan, cy), 2.2f)
+            }
+            if (isFlat) {
+                drawCircle(OpticalPalette.LevelGreen, radius = 5f, center = Offset(cx, cy))
             }
         }
     }

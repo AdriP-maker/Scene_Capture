@@ -4,22 +4,16 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -32,13 +26,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -47,11 +37,14 @@ import io.scenecapture.app.ui.CatalogAndHardwareScreen
 import io.scenecapture.app.ui.ExposureMeterScreen
 import io.scenecapture.app.ui.LiveFramingScreen
 import io.scenecapture.app.ui.WelcomeOnboardingOverlay
+import io.scenecapture.app.ui.components.BottomNavDestination
+import io.scenecapture.app.ui.components.SceneCaptureBottomBar
 import io.scenecapture.app.ui.icons.OpticalIcons
 import io.scenecapture.app.ui.theme.OpticalPalette
 import io.scenecapture.app.ui.theme.SceneCaptureTheme
 import io.scenecapture.camera.hal.selectionKey
 import io.scenecapture.core.catalog.CatalogRepository
+import io.scenecapture.core.catalog.CompatibleLens
 import io.scenecapture.core.data.UserPreferences
 import kotlinx.coroutines.launch
 
@@ -60,6 +53,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         container = AppContainer(applicationContext)
         setContent {
             SceneCaptureTheme {
@@ -74,7 +71,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SceneCaptureApp(container: AppContainer) {
     val context = LocalContext.current
@@ -103,11 +99,20 @@ private fun SceneCaptureApp(container: AppContainer) {
     }
     var cameraReport by remember { mutableStateOf(container.lensProber.probeBackLenses()) }
 
-    val selectedCamera = repository.findCamera(prefs.selectedCameraId)
-        ?: repository.findCamera(CatalogRepository.DEFAULT_CAMERA_ID)
+    val defaultCamera = repository.findCamera(CatalogRepository.DEFAULT_CAMERA_ID)
         ?: repository.cameras.first()
-    val compatibleLenses = remember(selectedCamera.id, repository.lenses, repository.adapters) {
-        repository.compatibleLensesFor(selectedCamera)
+    val candidateCamera = repository.findCamera(prefs.selectedCameraId) ?: defaultCamera
+    val candidateLenses = remember(candidateCamera.id, repository.lenses, repository.adapters) {
+        repository.compatibleLensesFor(candidateCamera)
+    }
+    val selectedCamera = if (candidateLenses.isNotEmpty()) candidateCamera else defaultCamera
+    val compatibleLenses = remember(selectedCamera.id, candidateLenses, repository.lenses, repository.adapters) {
+        if (candidateLenses.isNotEmpty()) {
+            candidateLenses
+        } else {
+            repository.compatibleLensesFor(defaultCamera)
+                .ifEmpty { listOf(CompatibleLens(repository.lenses.first())) }
+        }
     }
     val selectedEntry = compatibleLenses.firstOrNull {
         it.lens.id == prefs.selectedLensId && it.adapter?.id == prefs.selectedAdapterId
@@ -115,20 +120,30 @@ private fun SceneCaptureApp(container: AppContainer) {
         ?: compatibleLenses.firstOrNull { it.lens.id == CatalogRepository.DEFAULT_LENS_ID }
         ?: compatibleLenses.first()
 
+    val safeMinFocal = selectedEntry.lens.focalLengthMm.min.takeIf { it.isFinite() && it > 0.0 } ?: 18.0
+    val safeMaxFocal = selectedEntry.lens.focalLengthMm.max.takeIf { it.isFinite() && it >= safeMinFocal } ?: safeMinFocal
+    val safeMfd = selectedEntry.lens.minFocusDistanceM.takeIf { it.isFinite() && it > 0.01 } ?: 0.5
+
     var focalMm by remember(selectedEntry.lens.id, selectedEntry.adapter?.id) {
-        mutableDoubleStateOf(selectedEntry.lens.focalLengthMm.min)
+        mutableDoubleStateOf(safeMinFocal)
     }
+    val safeFocalMm = focalMm.takeIf { it.isFinite() }?.coerceIn(safeMinFocal, safeMaxFocal) ?: safeMinFocal
     var aperture by remember(selectedEntry.lens.id, selectedEntry.adapter?.id) {
-        mutableDoubleStateOf(selectedEntry.lens.maxAperture.maxFNumberAt(selectedEntry.lens.focalLengthMm.min))
+        val rawF = selectedEntry.lens.maxAperture.maxFNumberAt(safeMinFocal)
+        mutableDoubleStateOf(rawF.takeIf { it.isFinite() && it >= 0.5 } ?: 4.0)
     }
     var focusDistanceM by remember(selectedEntry.lens.id) {
-        mutableDoubleStateOf(3.0.coerceAtLeast(selectedEntry.lens.minFocusDistanceM))
+        mutableDoubleStateOf(3.0.coerceAtLeast(safeMfd))
     }
 
-    val safeAperture = aperture.coerceIn(
-        selectedEntry.lens.maxAperture.maxFNumberAt(focalMm),
-        selectedEntry.lens.minAperture ?: 22.0,
-    )
+    val rawMinF = selectedEntry.lens.maxAperture.maxFNumberAt(safeFocalMm)
+        .takeIf { it.isFinite() && it >= 0.5 } ?: 1.4
+    val rawMaxF = (selectedEntry.lens.minAperture ?: 22.0)
+        .takeIf { it.isFinite() && it >= 0.5 } ?: 22.0
+    val loF = minOf(rawMinF, rawMaxF)
+    val hiF = maxOf(rawMinF, rawMaxF)
+    val safeAperture = (aperture.takeIf { it.isFinite() } ?: loF).coerceIn(loF, hiF)
+    val safeFocusM = (focusDistanceM.takeIf { it.isFinite() } ?: safeMfd).coerceAtLeast(safeMfd)
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -195,12 +210,16 @@ private fun SceneCaptureApp(container: AppContainer) {
     }
 
     val compactNav = LocalConfiguration.current.fontScale >= 1.35f
-    val navItemColors = NavigationBarItemDefaults.colors(
-        selectedIconColor = OpticalPalette.BoneWhite,
-        selectedTextColor = OpticalPalette.BoneWhite,
-        indicatorColor = Color.Transparent,
-        unselectedIconColor = OpticalPalette.DimEngraving,
-        unselectedTextColor = OpticalPalette.DimEngraving,
+    val navItems = listOf(
+        BottomNavDestination(OpticalIcons.Viewfinder, stringResource(R.string.nav_visor)),
+        BottomNavDestination(
+            OpticalIcons.LightAndSun,
+            stringResource(if (compactNav) R.string.nav_meter_short else R.string.nav_meter),
+        ),
+        BottomNavDestination(
+            OpticalIcons.CameraBag,
+            stringResource(if (compactNav) R.string.nav_gear_short else R.string.nav_gear),
+        ),
     )
 
     val currentLoadedPrefs = loadedPrefs
@@ -213,77 +232,12 @@ private fun SceneCaptureApp(container: AppContainer) {
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = OpticalPalette.CarbonBlack,
-            topBar = {
-                // El Visor corre a pantalla completa sin TopAppBar
-                if (selectedTab != 0) {
-                    val titleText = when (selectedTab) {
-                        1 -> stringResource(R.string.nav_meter)
-                        else -> stringResource(R.string.nav_gear)
-                    }
-                    TopAppBar(
-                        title = {
-                            Text(
-                                titleText,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = OpticalPalette.CarbonBlack,
-                            titleContentColor = OpticalPalette.BoneWhite,
-                        ),
-                    )
-                }
-            },
             bottomBar = {
-                NavigationBar(
-                    containerColor = Color(0xFF0C0C0E),
-                    tonalElevation = 0.dp,
-                ) {
-                    NavigationBarItem(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        colors = navItemColors,
-                        icon = { Icon(OpticalIcons.Viewfinder, contentDescription = null) },
-                        label = {
-                            Text(
-                                stringResource(R.string.nav_visor),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                    )
-                    NavigationBarItem(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        colors = navItemColors,
-                        icon = { Icon(OpticalIcons.LightAndSun, contentDescription = null) },
-                        label = {
-                            Text(
-                                stringResource(if (compactNav) R.string.nav_meter_short else R.string.nav_meter),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                    )
-                    NavigationBarItem(
-                        selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
-                        colors = navItemColors,
-                        icon = { Icon(OpticalIcons.CameraBag, contentDescription = null) },
-                        label = {
-                            Text(
-                                stringResource(if (compactNav) R.string.nav_gear_short else R.string.nav_gear),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                    )
-                }
+                SceneCaptureBottomBar(
+                    items = navItems,
+                    selectedIndex = selectedTab,
+                    onSelect = { selectedTab = it },
+                )
             },
         ) { innerPadding ->
             when (selectedTab) {
@@ -292,9 +246,9 @@ private fun SceneCaptureApp(container: AppContainer) {
                     compatibleLenses = compatibleLenses,
                     camera = selectedCamera,
                     entry = selectedEntry,
-                    focalMm = focalMm,
+                    focalMm = safeFocalMm,
                     aperture = safeAperture,
-                    focusDistanceM = focusDistanceM,
+                    focusDistanceM = safeFocusM,
                     onFocalChange = { focalMm = it },
                     onApertureChange = { aperture = it },
                     onFocusDistanceChange = { focusDistanceM = it },
@@ -342,7 +296,7 @@ private fun SceneCaptureApp(container: AppContainer) {
                     catalogStore = container.catalogStore,
                     camera = selectedCamera,
                     entry = selectedEntry,
-                    focalMm = focalMm,
+                    focalMm = safeFocalMm,
                     simulatedAperture = safeAperture,
                     spotMetering = prefs.spotMetering,
                     onSpotMeteringToggle = { e -> scope.launch { container.preferencesRepository.setSpotMetering(e) } },
@@ -363,7 +317,7 @@ private fun SceneCaptureApp(container: AppContainer) {
                     onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
                     thermalBudget = thermalBudget,
                     sessionState = sessionState,
-                    modifier = Modifier.padding(innerPadding),
+                    modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
                 )
 
                 2 -> CatalogAndHardwareScreen(
@@ -385,7 +339,7 @@ private fun SceneCaptureApp(container: AppContainer) {
                         }
                         selectedTab = 0
                     },
-                    modifier = Modifier.padding(innerPadding),
+                    modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
                 )
             }
         }

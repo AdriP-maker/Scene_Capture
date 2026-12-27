@@ -205,4 +205,26 @@
     <string name="gear_active_badge">ACTIVE</string>
     <string name="gear_backup_title">Local backup (.scbundle)</string>
     <string name="gear_offline_footer">Scene Capture %1$s · %2$s · 100%% Offline (GPL-3.0)</string>
+
+    <string name="confirm_delete_title">Delete item?</string>
+    <string name="confirm_delete_body">“%1$s” will be permanently removed from local storage.</string>
+    <string name="action_confirm_delete">Delete</string>
+    <string name="action_use_kit">Use kit</string>
+    <string name="kit_menu_cd">Kit options</string>
+    <string name="gear_add_cd">Add item</string>
+    <string name="action_export_backup">Export backup</string>
+    <string name="action_import_backup">Import</string>
+    <string name="gear_export_failed">Could not write backup file.</string>
+    <string name="gear_import_too_large">File exceeds the maximum allowed size (2 MB).</string>
+    <string name="gear_kit_pick_camera">Kit camera body</string>
+    <string name="gear_kit_pick_lenses">Compatible lenses (min. 1)</string>
+    <string name="err_name_required">Enter a valid name.</string>
+    <string name="err_coc_range">CoC must be between 0.001 and 1.0 mm.</string>
+    <string name="err_focal_range">Focal lengths between 1 and 2000 mm (max ≥ min).</string>
+    <string name="err_aperture_range">Max aperture between f/0.7 and f/22.</string>
+    <string name="err_mfd_range">Minimum focus distance (MFD) between 0.05 and 15 m.</string>
+    <string name="err_factor_range">Optical factor between 0.25× and 4.0×.</string>
+    <string name="err_coords_invalid">Latitude between -90 and 90; longitude between -180 and 180.</string>
+    <string name="ols_remove_sample_cd">Remove sample</string>
+    <string name="ols_max_samples_note">Maximum 12 samples</string>
 </resources>

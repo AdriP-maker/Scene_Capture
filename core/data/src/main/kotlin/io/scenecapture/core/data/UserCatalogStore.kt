@@ -421,11 +421,32 @@ class UserCatalogStore(
             .replace(Regex("[^a-z0-9.\\-]"), "-")
             .replace(Regex("-+"), "-")
             .trim('-', '.')
-        val slug = cleaned.removePrefix("user.").ifBlank { "custom-${System.currentTimeMillis()}" }
+        val bare = cleaned.removePrefix("user.").trim('-', '.')
+        val slug = if (bare.isBlank() || bare in RESERVED_BARE_IDS) {
+            "custom-${System.currentTimeMillis()}"
+        } else {
+            bare
+        }
         return "user.$slug"
     }
 
     companion object {
         const val DEFAULT_KIT_ID = "user.kit-eos-r100"
+        private val RESERVED_BARE_IDS = setOf("kit", "cal", "cam", "lens", "adapter")
+
+        /**
+         * Genera un identificador local seguro (`user.<prefix>-<slug>`) que nunca colisiona
+         * cuando el nombre está vacío, solo tiene símbolos o usa alfabetos no ASCII (ej. árabe).
+         */
+        fun safeUserId(prefix: String, rawName: String): String {
+            val cleanPrefix = prefix.trim().lowercase()
+                .replace(Regex("[^a-z0-9]+"), "")
+                .ifBlank { "custom" }
+            val asciiSlug = rawName.trim().lowercase()
+                .replace(Regex("[^a-z0-9]+"), "-")
+                .trim('-')
+            val suffix = asciiSlug.ifBlank { System.currentTimeMillis().toString() }
+            return "user.$cleanPrefix-$suffix"
+        }
     }
 }

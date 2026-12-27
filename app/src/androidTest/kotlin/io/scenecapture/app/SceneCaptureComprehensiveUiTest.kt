@@ -5,7 +5,9 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.view.View
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsToggleable
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -19,6 +21,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -249,19 +253,24 @@ class SceneCaptureComprehensiveUiTest {
         composeRule.onNodeWithText(gearTabLabel()).performClick()
         composeRule.onNodeWithTag("gear_section_catalog").performScrollTo().performClick()
 
-        // Camera Override
+        // Camera Override via circular '+' header button + sheet
         composeRule.onNodeWithText(str(R.string.gear_tab_cameras)).performScrollTo().performClick()
-        composeRule.onNodeWithTag("gear_lazy_list")
-            .performScrollToNode(hasText("+ ${str(R.string.gear_new_camera)}"))
-        composeRule.onNodeWithText("+ ${str(R.string.gear_new_camera)}").performClick()
-        composeRule.onNodeWithText(str(R.string.action_save)).performClick()
+        composeRule.onNodeWithTag("gear_add_fab").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("form_save_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("form_save_btn").performScrollTo().performClick()
         composeRule.waitForIdle()
-        val camDeleteTag = "entity_delete_user.eos-r100-personal"
+        val camDeleteTag = "entity_delete_user.cam-eos-r100-personal"
         composeRule.onNodeWithTag("gear_lazy_list")
             .performScrollToNode(hasText("EOS R100 (personal)", substring = true))
         composeRule.onNodeWithTag("gear_lazy_list")
             .performScrollToNode(hasTestTag(camDeleteTag))
         composeRule.onNodeWithTag(camDeleteTag).performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("confirm_delete_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("confirm_delete_btn").performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
             composeRule.onAllNodesWithTag(camDeleteTag).fetchSemanticsNodes().isEmpty()
         }
@@ -270,10 +279,11 @@ class SceneCaptureComprehensiveUiTest {
         composeRule.onNodeWithTag("gear_lazy_list")
             .performScrollToNode(hasText(str(R.string.gear_tab_adapters)))
         composeRule.onNodeWithText(str(R.string.gear_tab_adapters)).performClick()
-        composeRule.onNodeWithTag("gear_lazy_list")
-            .performScrollToNode(hasText("+ ${str(R.string.gear_new_adapter)}"))
-        composeRule.onNodeWithText("+ ${str(R.string.gear_new_adapter)}").performClick()
-        composeRule.onNodeWithText(str(R.string.action_save)).performClick()
+        composeRule.onNodeWithTag("gear_add_fab").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("form_save_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("form_save_btn").performScrollTo().performClick()
         composeRule.waitForIdle()
         val adapterDeleteTag = "entity_delete_user.generic-speed-booster-0-71x"
         composeRule.onNodeWithTag("gear_lazy_list")
@@ -281,6 +291,10 @@ class SceneCaptureComprehensiveUiTest {
         composeRule.onNodeWithTag("gear_lazy_list")
             .performScrollToNode(hasTestTag(adapterDeleteTag))
         composeRule.onNodeWithTag(adapterDeleteTag).performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("confirm_delete_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("confirm_delete_btn").performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
             composeRule.onAllNodesWithTag(adapterDeleteTag).fetchSemanticsNodes().isEmpty()
         }
@@ -289,32 +303,45 @@ class SceneCaptureComprehensiveUiTest {
         composeRule.onNodeWithTag("gear_lazy_list")
             .performScrollToNode(hasTestTag("gear_section_kits"))
         composeRule.onNodeWithTag("gear_section_kits").performClick()
-        composeRule.onNodeWithTag("gear_lazy_list")
-            .performScrollToNode(hasText("+ ${str(R.string.gear_new_kit)}"))
-        composeRule.onNodeWithText("+ ${str(R.string.gear_new_kit)}").performClick()
-        composeRule.onNodeWithText(str(R.string.action_save)).performClick()
+        composeRule.onNodeWithTag("gear_add_fab").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("form_save_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("form_save_btn").performScrollTo().performClick()
         composeRule.waitForIdle()
         val kitId = "user.kit-kit-producci-n"
         composeRule.onNodeWithTag("gear_lazy_list")
             .performScrollToNode(hasText("Kit Producción", substring = true))
         composeRule.onNodeWithTag("gear_lazy_list")
-            .performScrollToNode(hasTestTag("kit_activate_$kitId"))
-        composeRule.onNodeWithTag("kit_activate_$kitId").performClick()
+            .performScrollToNode(hasTestTag("kit_menu_$kitId"))
+        composeRule.onNodeWithTag("kit_menu_$kitId").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(str(R.string.action_activate)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(str(R.string.action_activate)).performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
             composeRule.onAllNodesWithTag("visor_kit_switcher")
                 .fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Cleanup kit
+        // Cleanup kit via overflow menu + confirmation dialog
         composeRule.onNodeWithText(gearTabLabel()).performClick()
         composeRule.onNodeWithTag("gear_lazy_list")
             .performScrollToNode(hasTestTag("gear_section_kits"))
         composeRule.onNodeWithTag("gear_section_kits").performClick()
         composeRule.onNodeWithTag("gear_lazy_list")
-            .performScrollToNode(hasTestTag("kit_delete_$kitId"))
+            .performScrollToNode(hasTestTag("kit_menu_$kitId"))
+        composeRule.onNodeWithTag("kit_menu_$kitId").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("kit_delete_$kitId").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("kit_delete_$kitId").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("confirm_delete_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("confirm_delete_btn").performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
-            composeRule.onAllNodesWithTag("kit_delete_$kitId").fetchSemanticsNodes().isEmpty()
+            composeRule.onAllNodesWithTag("kit_menu_$kitId").fetchSemanticsNodes().isEmpty()
         }
     }
 
@@ -364,10 +391,10 @@ class SceneCaptureComprehensiveUiTest {
             .performScrollToNode(hasTestTag("meter_open_ols_wizard"))
         composeRule.onNodeWithTag("meter_open_ols_wizard").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText(str(R.string.ols_dialog_title))
+            composeRule.onAllNodesWithTag("form_save_btn")
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText(str(R.string.action_save)).performClick()
+        composeRule.onNodeWithTag("form_save_btn").performScrollTo().performClick()
         composeRule.waitForIdle()
 
         val deleteLabel = str(R.string.action_delete)
@@ -378,6 +405,10 @@ class SceneCaptureComprehensiveUiTest {
         composeRule.onNodeWithTag("meter_lazy_list")
             .performScrollToNode(hasText(deleteLabel))
         composeRule.onAllNodesWithText(deleteLabel).onFirst().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("confirm_delete_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("confirm_delete_btn").performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
             composeRule.onAllNodesWithText(deleteLabel).fetchSemanticsNodes().isEmpty()
         }
@@ -519,6 +550,158 @@ class SceneCaptureComprehensiveUiTest {
             ) {
                 composeRule.onNodeWithTag("visor_controls_header").performScrollTo().performClick()
             }
+        }
+    }
+
+    @Test
+    fun onboardingScrimBlocksBackgroundTabTaps() {
+        ensureReadyAndDismissOnboarding()
+        composeRule.onNodeWithTag("visor_help_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("welcome_onboarding_overlay").fetchSemanticsNodes().isNotEmpty()
+        }
+        // Tocar la zona inferior del scrim (donde está la barra de pestañas detrás)
+        composeRule.onNodeWithTag("welcome_onboarding_overlay").performTouchInput {
+            val tapX = center.x
+            val tapY = bottom - height * 0.04f
+            down(androidx.compose.ui.geometry.Offset(tapX, tapY))
+            up()
+        }
+        composeRule.waitForIdle()
+        // El overlay debe seguir visible y al cerrarlo debemos permanecer en Visor
+        composeRule.onNodeWithTag("welcome_onboarding_overlay").assertIsDisplayed()
+        composeRule.onNodeWithTag("onboard_skip_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("welcome_onboarding_overlay").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("visor_kit_switcher").assertIsDisplayed()
+    }
+
+    @Test
+    fun misuseFormsRejectInvalidOpticalValuesWithoutCrashing() {
+        ensureReadyAndDismissOnboarding()
+
+        // 1. CoC override inválido ("0" y "NaN") deshabilita Guardar
+        composeRule.onNodeWithText(gearTabLabel()).performClick()
+        composeRule.onNodeWithTag("gear_section_catalog").performScrollTo().performClick()
+        composeRule.onNodeWithText(str(R.string.gear_tab_cameras)).performScrollTo().performClick()
+        composeRule.onNodeWithTag("gear_add_fab").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("cam_coc_input").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("cam_coc_input").performTextClearance()
+        composeRule.onNodeWithTag("cam_coc_input").performTextInput("0")
+        composeRule.onNodeWithTag("form_save_btn").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithTag("cam_coc_input").performTextClearance()
+        composeRule.onNodeWithTag("cam_coc_input").performTextInput("NaN")
+        composeRule.onNodeWithTag("form_save_btn").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText(str(R.string.action_cancel)).performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("form_save_btn").fetchSemanticsNodes().isEmpty()
+        }
+
+        // 2. Lente con focalMin > focalMax, maxF = 32, MFD = 25 deshabilita Guardar
+        composeRule.onNodeWithTag("gear_lazy_list")
+            .performScrollToNode(hasText(str(R.string.gear_tab_lenses)))
+        composeRule.onNodeWithText(str(R.string.gear_tab_lenses)).performClick()
+        composeRule.onNodeWithTag("gear_add_fab").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("lens_fmin_input").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("lens_fmin_input").performTextClearance()
+        composeRule.onNodeWithTag("lens_fmin_input").performTextInput("85")
+        composeRule.onNodeWithTag("lens_fmax_input").performTextClearance()
+        composeRule.onNodeWithTag("lens_fmax_input").performTextInput("24")
+        composeRule.onNodeWithTag("form_save_btn").performScrollTo().assertIsNotEnabled()
+
+        composeRule.onNodeWithTag("lens_fmin_input").performTextClearance()
+        composeRule.onNodeWithTag("lens_fmin_input").performTextInput("24")
+        composeRule.onNodeWithTag("lens_maxf_input").performTextClearance()
+        composeRule.onNodeWithTag("lens_maxf_input").performTextInput("32")
+        composeRule.onNodeWithTag("form_save_btn").performScrollTo().assertIsNotEnabled()
+
+        composeRule.onNodeWithTag("lens_maxf_input").performTextClearance()
+        composeRule.onNodeWithTag("lens_maxf_input").performTextInput("2.8")
+        composeRule.onNodeWithTag("lens_mfd_input").performTextClearance()
+        composeRule.onNodeWithTag("lens_mfd_input").performTextInput("25")
+        composeRule.onNodeWithTag("form_save_btn").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText(str(R.string.action_cancel)).performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("form_save_btn").fetchSemanticsNodes().isEmpty()
+        }
+
+        // 3. Coordenadas solares "NaN" muestran error inline sin crashear
+        composeRule.onNodeWithText(meterTabLabel()).performClick()
+        composeRule.onNodeWithTag("meter_subtab_sun").performScrollTo().performClick()
+        composeRule.onNodeWithTag("meter_lazy_list")
+            .performScrollToNode(hasTestTag("sun_coords_toggle"))
+        composeRule.onNodeWithTag("sun_coords_toggle").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("sun_lat_input").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("sun_lat_input").performTextClearance()
+        composeRule.onNodeWithTag("sun_lat_input").performTextInput("NaN")
+        composeRule.onNodeWithTag("sun_coords_save_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("sun_coords_error").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("meter_lazy_list")
+            .performScrollToNode(hasTestTag("sun_coords_error"))
+        composeRule.onNodeWithTag("sun_coords_error").assertIsDisplayed()
+    }
+
+    @Test
+    fun nonAsciiKitNameCreatesDistinctEntryAndRequiresDeleteConfirmation() {
+        ensureReadyAndDismissOnboarding()
+        val nonAsciiName = "كاميرا"
+        composeRule.onNodeWithText(gearTabLabel()).performClick()
+        composeRule.onNodeWithTag("gear_add_fab").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("kit_name_input").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("kit_name_input").performTextClearance()
+        composeRule.onNodeWithTag("kit_name_input").performTextInput(nonAsciiName)
+        composeRule.onNodeWithTag("form_save_btn").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("gear_lazy_list")
+            .performScrollToNode(hasText(nonAsciiName))
+        composeRule.onNodeWithText(nonAsciiName).assertIsDisplayed()
+
+        // Limpia mediante el diálogo de confirmación
+        val menuNodes = composeRule.onAllNodes(
+            androidx.compose.ui.test.SemanticsMatcher("kit_menu_prefix") { node ->
+                node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)
+                    ?.startsWith("kit_menu_") == true
+            },
+        ).fetchSemanticsNodes()
+        val createdMenuTag = menuNodes
+            .map { it.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] }
+            .first { it != "kit_menu_user.kit-eos-r100" }
+        val deleteTag = createdMenuTag.replace("kit_menu_", "kit_delete_")
+        composeRule.onNodeWithTag("gear_lazy_list")
+            .performScrollToNode(hasTestTag(createdMenuTag))
+        composeRule.onNodeWithTag(createdMenuTag).performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag(deleteTag).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag(deleteTag).performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("confirm_delete_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        // Cancelar no borra el kit
+        composeRule.onNodeWithText(str(R.string.action_cancel)).performClick()
+        composeRule.onNodeWithText(nonAsciiName).assertIsDisplayed()
+
+        // Confirmar sí borra el kit
+        composeRule.onNodeWithTag(createdMenuTag).performClick()
+        composeRule.onNodeWithTag(deleteTag).performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("confirm_delete_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("confirm_delete_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 8_000) {
+            composeRule.onAllNodesWithText(nonAsciiName).fetchSemanticsNodes().isEmpty()
         }
     }
 }

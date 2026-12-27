@@ -7,7 +7,7 @@
 param(
   [string]$RepoName = "scene-capture-agent-testers",
   [string]$TargetDir = "",
-  [string]$Ref = "v0.5.1",
+  [string]$Ref = "v0.6.0",
   [string]$Model = "gemini:gemini-3.5-flash-lite"
 )
 

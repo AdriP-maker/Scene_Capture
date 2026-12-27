@@ -92,8 +92,11 @@ class SceneCaptureUiSmokeTest {
         composeRule.onNodeWithTag("gear_section_catalog").performScrollTo().performClick()
         composeRule.onNodeWithText(str(R.string.gear_tab_lenses)).performScrollTo().performClick()
 
-        composeRule.onNodeWithText("+ ${str(R.string.gear_new_lens)}").performScrollTo().performClick()
-        composeRule.onNodeWithText(str(R.string.action_save)).performClick()
+        composeRule.onNodeWithTag("gear_add_fab").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("form_save_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("form_save_btn").performScrollTo().performClick()
         composeRule.waitForIdle()
 
         // LazyColumn virtualiza filas fuera de pantalla: desplazarse al lente recién creado
@@ -104,6 +107,10 @@ class SceneCaptureUiSmokeTest {
         composeRule.onNodeWithTag("gear_lazy_list")
             .performScrollToNode(hasTestTag(deleteTag))
         composeRule.onNodeWithTag(deleteTag).performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("confirm_delete_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("confirm_delete_btn").performClick()
         composeRule.waitUntil(timeoutMillis = 8_000) {
             composeRule.onAllNodesWithTag(deleteTag).fetchSemanticsNodes().isEmpty() &&
                 composeRule.onAllNodesWithText("Helios 44-2", substring = true)

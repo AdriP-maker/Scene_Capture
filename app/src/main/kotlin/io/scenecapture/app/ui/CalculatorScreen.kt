@@ -76,20 +76,25 @@ fun CalculatorScreen(
     val sensorWidthMm: Double
     val sensorHeightMm: Double
     val activeCropLabel: String?
-    if (selectedEntry.requiresCropMode && !selectedCamera.cropModes.isNullOrEmpty()) {
-        val mode = selectedCamera.cropModes!!.first()
-        sensorWidthMm = mode.widthMm
-        sensorHeightMm = mode.heightMm
-        activeCropLabel = mode.label
+    val firstCropMode = selectedCamera.cropModes?.firstOrNull()
+    if (selectedEntry.requiresCropMode && firstCropMode != null) {
+        sensorWidthMm = firstCropMode.widthMm
+        sensorHeightMm = firstCropMode.heightMm
+        activeCropLabel = firstCropMode.label
     } else {
         sensorWidthMm = selectedCamera.sensor.widthMm
         sensorHeightMm = selectedCamera.sensor.heightMm
         activeCropLabel = null
     }
 
-    val minAvailableF = selectedEntry.lens.maxAperture.maxFNumberAt(focalMm)
-    val maxAvailableF = selectedEntry.lens.minAperture ?: 22.0
-    val effectiveSelectedF = aperture.coerceIn(minAvailableF, maxAvailableF)
+    val rawMinF = selectedEntry.lens.maxAperture.maxFNumberAt(focalMm)
+        .takeIf { it.isFinite() && it >= 0.5 } ?: 1.4
+    val rawMaxF = (selectedEntry.lens.minAperture ?: 22.0)
+        .takeIf { it.isFinite() && it >= 0.5 } ?: 22.0
+    val minAvailableF = minOf(rawMinF, rawMaxF)
+    val maxAvailableF = maxOf(rawMinF, rawMaxF)
+    val effectiveSelectedF = (aperture.takeIf { it.isFinite() } ?: minAvailableF)
+        .coerceIn(minAvailableF, maxAvailableF)
 
     val effectiveOptics = Equivalence.applyAdapter(
         focalMm = focalMm,
@@ -203,12 +208,14 @@ fun CalculatorScreen(
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val lens = selectedEntry.lens
-                if (lens.focalLengthMm.min < lens.focalLengthMm.max) {
+                val safeFocalMin = lens.focalLengthMm.min.takeIf { it.isFinite() && it > 0.0 } ?: 18.0
+                val safeFocalMax = lens.focalLengthMm.max.takeIf { it.isFinite() && it >= safeFocalMin } ?: safeFocalMin
+                if (safeFocalMin < safeFocalMax) {
                     Text(stringResource(R.string.optics_focal_label, fmt(focalMm, 0), fmt(eqFocal35, 1)))
                     Slider(
-                        value = focalMm.toFloat(),
+                        value = focalMm.toFloat().coerceIn(safeFocalMin.toFloat(), safeFocalMax.toFloat()),
                         onValueChange = { onFocalChange(it.toDouble()) },
-                        valueRange = lens.focalLengthMm.min.toFloat()..lens.focalLengthMm.max.toFloat(),
+                        valueRange = safeFocalMin.toFloat()..safeFocalMax.toFloat(),
                         colors = appleSliderColors(),
                         modifier = Modifier.edgeSafeSlider().testTag("optics_focal_slider"),
                     )
@@ -227,16 +234,19 @@ fun CalculatorScreen(
                 Slider(
                     value = effectiveSelectedF.toFloat(),
                     onValueChange = { onApertureChange(it.toDouble()) },
-                    valueRange = minAvailableF.toFloat()..maxAvailableF.toFloat(),
+                    valueRange = minAvailableF.toFloat()..maxOf(minAvailableF.toFloat() + 0.1f, maxAvailableF.toFloat()),
                     colors = appleSliderColors(),
                     modifier = Modifier.edgeSafeSlider().testTag("optics_aperture_slider"),
                 )
 
+                val safeMfdF = lens.minFocusDistanceM.toFloat().takeIf { it.isFinite() && it > 0.01f } ?: 0.5f
+                val focusUpperF = maxOf(20f, safeMfdF + 1f)
                 Text(stringResource(R.string.optics_focus_distance_label, ltrIsolate(formatMeters(focusDistanceM))))
                 Slider(
-                    value = focusDistanceM.toFloat().coerceIn(lens.minFocusDistanceM.toFloat(), 20f),
+                    value = (focusDistanceM.toFloat().takeIf { it.isFinite() } ?: safeMfdF)
+                        .coerceIn(safeMfdF, focusUpperF),
                     onValueChange = { onFocusDistanceChange(it.toDouble()) },
-                    valueRange = lens.minFocusDistanceM.toFloat()..20f,
+                    valueRange = safeMfdF..focusUpperF,
                     colors = appleSliderColors(),
                     modifier = Modifier.edgeSafeSlider().testTag("optics_focus_slider"),
                 )

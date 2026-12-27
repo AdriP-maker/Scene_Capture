@@ -8,8 +8,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,12 +70,18 @@ fun WelcomeOnboardingOverlay(
         modifier = modifier
             .fillMaxSize()
             .background(OpticalPalette.CarbonBlack.copy(alpha = 0.86f))
+            // Consume toques en el scrim para no activar pestañas ni controles detrás de la guía
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {}
             .padding(20.dp)
             .testTag("welcome_onboarding_overlay"),
     ) {
         Surface(
             color = OpticalPalette.AnodizedSurface,
             shape = RoundedCornerShape(28.dp),
+            border = BorderStroke(0.5.dp, OpticalPalette.SpecularRim),
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 440.dp),

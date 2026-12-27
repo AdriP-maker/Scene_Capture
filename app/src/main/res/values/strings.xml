@@ -205,4 +205,26 @@
     <string name="gear_active_badge">ACTIVO</string>
     <string name="gear_backup_title">Respaldo local (.scbundle)</string>
     <string name="gear_offline_footer">Scene Capture %1$s · %2$s · 100 %% Offline (GPL-3.0)</string>
+
+    <string name="confirm_delete_title">¿Eliminar elemento?</string>
+    <string name="confirm_delete_body">Se eliminará permanentemente «%1$s» de tu almacenamiento local.</string>
+    <string name="action_confirm_delete">Eliminar</string>
+    <string name="action_use_kit">Usar kit</string>
+    <string name="kit_menu_cd">Opciones del kit</string>
+    <string name="gear_add_cd">Agregar elemento</string>
+    <string name="action_export_backup">Exportar respaldo</string>
+    <string name="action_import_backup">Importar</string>
+    <string name="gear_export_failed">No se pudo escribir el archivo de respaldo.</string>
+    <string name="gear_import_too_large">El archivo excede el límite permitido (2 MB).</string>
+    <string name="gear_kit_pick_camera">Cámara del kit</string>
+    <string name="gear_kit_pick_lenses">Lentes compatibles (mín. 1)</string>
+    <string name="err_name_required">Escribe un nombre válido.</string>
+    <string name="err_coc_range">CoC debe ser un número entre 0.001 y 1.0 mm.</string>
+    <string name="err_focal_range">Focales entre 1 y 2000 mm (f máx ≥ f mín).</string>
+    <string name="err_aperture_range">Apertura máxima entre f/0.7 y f/22.</string>
+    <string name="err_mfd_range">Distancia mínima (MFD) entre 0.05 y 15 m.</string>
+    <string name="err_factor_range">Factor óptico entre 0.25× y 4.0×.</string>
+    <string name="err_coords_invalid">Latitud entre -90 y 90; longitud entre -180 y 180.</string>
+    <string name="ols_remove_sample_cd">Quitar muestra</string>
+    <string name="ols_max_samples_note">Máximo 12 muestras</string>
 </resources>
