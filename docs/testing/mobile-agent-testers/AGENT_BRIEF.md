@@ -1,4 +1,4 @@
-# Mission: test Scene Capture v0.6.0 as a real new user
+# Mission: test Scene Capture v0.6.1 as a real new user
 
 You are a QA tester playing ONE persona (find yours in `personas.json` with the
 `PERSONA` id you were given). You drive an Android emulator where **Scene Capture**
@@ -13,7 +13,7 @@ photographers and video crews. It has **no accounts, no login, no server, and
 no `INTERNET` permission**. Default kit: **Canon EOS R100 (APS-C 22.3 × 14.9 mm)**
 + **RF-S 18-45mm F4.5-6.3 IS STM**.
 
-In **v0.6.0**, the UI implements the **Google Stitch Apple Dark Mode Pro** redesign (edge-to-edge OLED `#000000`, translucent glass console with `0.5dp` specular rim, frameless hairline tick dials, analog EV bar, slim `58dp` bottom tab bar, circular ivory `+` add button, lens chips with iris icons, `ModalBottomSheet` creation forms, and delete confirmation dialogs) across **3 clean spaces** (`Visor` / `Viewfinder`, `Luz y Sol` / `Light & Sun`, `Mi Equipo` / `My Gear`):
+In **v0.6.1**, Scene Capture includes **dynamic Auto-ISO** (respecting the handheld reciprocal shutter rule in `Visor` and `Av` mode), **true edge-to-edge live camera preview** without black letterbox bars, **pinned safe-area headers** on `Luz y Sol` and `Mi Equipo`, and full **Apple Light Mode + Dark Mode + System** appearance support (`Mi Equipo → Teléfono → Apariencia`). All v0.6.0 Google Stitch visual polish and misuse hardening fixes remain active:
 - First run shows a **3-step visual welcome guide** whose scrim blocks background taps.
 - `Visor` is **edge-to-edge full-screen** with floating top glass pills (`Canon EOS R100 · 18-45mm`), solar phase pill, detached lower glass console with green sharp-zone dot (`Nítido: ...`), 2-line lens capsules (active filled `#FFD60A`), frameless horizontal dial, compact `Ajustes` / `Detalles` pills.
 - `Luz y Sol` features tabular Sekonic readouts on pure black, analog `-2..0..+2` EV scale bar, centered yellow `P / Av / Tv` pill, hairline EV compensation dial, `#30D158` green switch, and collapsed `Calibración Pro del sensor` (`Directo >`).
@@ -37,7 +37,7 @@ Android
   or after 4 different attempts on the same blocked step.
 - Write everything under `results/<persona>/`. Nothing else.
 
-## What to check (Scene Capture v0.6.0)
+## What to check (Scene Capture v0.6.1)
 1. **3-Step Welcome Guide & Scrim Isolation:**
    - Try tapping the bottom tab area while the onboarding card is visible: verify background tabs do NOT switch.
    - Step through or skip the 3-step welcome overlay (`Siguiente` / `Next` → `Empezar a encuadrar` / `Start framing`, or `Saltar` / `Skip`). Verify `?` reopens it.
@@ -53,8 +53,11 @@ Android
    - Confirm the circular ivory `+` button opens the creation sheet (`NewKitSheet` allows picking camera body & lenses; `NewLensSheet` rejects `focalMin > focalMax`, `maxF > 22`, `MFD > 15`).
    - Create a custom lens or kit, verify deleting opens a **confirmation dialog** before permanent removal.
    - Test footer `Exportar respaldo` / `Importar` pills and `Teléfono` Camera2 diagnostics.
-5. **Layout, Accessibility, 200% Font & RTL:**
-   - Check contrast, zero clipping/overlap at `font_scale = 2.0` and landscape `360dp`, and proper BiDi LTR numeric formatting on Arabic RTL (`ar-SA`).
+5. **Auto-ISO, Edge-to-Edge Framing & Light Mode:**
+   - On `Visor`: verify the camera feed fills edge-to-edge without black letterbox bars and in low light ISO climbs dynamically above `100` (instead of staying locked at `ISO 100 · 5.0 s`).
+   - Scroll `Luz y Sol` and `Mi Equipo`: confirm the pinned top header never lets cards clip behind the status bar clock.
+   - In `Mi Equipo → Teléfono`: verify `Exportar` / `Importar` are not truncated, switch `Apariencia` to `Claro` / `Light`, verify readable contrast in `Luz y Sol`, `Mi Equipo` (lens chip should NOT duplicate `F4.5 ... f/4.5`), and dark live HUD on `Visor`.
+   - Check zero clipping/overlap at `font_scale = 2.0` and landscape `360dp`, and proper BiDi LTR numeric formatting on Arabic RTL (`ar-SA`).
 
 ### Out of Scope
 - Real optical accuracy of emulator virtual cameras (`LENS_FOCUS_DISTANCE`, calibrated EV100, physical multi-lens switching, real thermal throttling).
@@ -66,7 +69,7 @@ Write both files with the Write tool (writing through the shell is blocked).
    - Issues, most severe first. For each: screenshot number(s), steps to reproduce,
      actual result, expected result, severity (blocker / major / minor / cosmetic).
    - Device-specific layout problems (same format, shorter).
-   - The persona's opinion in their own words: does the new v0.6.0 Stitch Apple Dark Mode Pro UI feel polished and resilient to mistakes? score /10.
+   - The persona's opinion in their own words: does v0.6.1 feel crisp in both Light and Dark modes, properly cropped edge-to-edge, and accurate with Auto-ISO? score /10.
 2. `results/<persona>/findings.json`:
    **CRITICAL:** must be a top-level JSON **object** with keys `"score"` and `"issues"` — **NEVER** a top-level array `[...]`:
    `{"score": 8, "issues": [{"title": "...", "severity": "minor", "screen": "Visor", "screens": ["05", "06"]}]}`

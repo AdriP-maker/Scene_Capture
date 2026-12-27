@@ -45,6 +45,12 @@ enum class ViewfinderOverlayMode {
     BOKEH_PREVIEW,
 }
 
+enum class AppThemeMode {
+    SYSTEM,
+    DARK,
+    LIGHT,
+}
+
 data class UserPreferences(
     val selectedCameraId: String = CatalogRepository.DEFAULT_CAMERA_ID,
     val selectedLensId: String = CatalogRepository.DEFAULT_LENS_ID,
@@ -65,6 +71,7 @@ data class UserPreferences(
     val overlayMode: ViewfinderOverlayMode = ViewfinderOverlayMode.OFF,
     val sceneAssistEnabled: Boolean = false,
     val onboardingCompleted: Boolean = false,
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
 )
 
 /** Preferencias persistentes de campo gestionadas con Jetpack DataStore. */
@@ -106,6 +113,9 @@ class UserPreferencesRepository(
             }.getOrDefault(ViewfinderOverlayMode.OFF),
             sceneAssistEnabled = p[KEY_SCENE_ASSIST] ?: false,
             onboardingCompleted = p[KEY_ONBOARDING_DONE] ?: false,
+            themeMode = runCatching {
+                AppThemeMode.valueOf(p[KEY_THEME_MODE] ?: AppThemeMode.SYSTEM.name)
+            }.getOrDefault(AppThemeMode.SYSTEM),
         )
     }
 
@@ -192,6 +202,10 @@ class UserPreferencesRepository(
         dataStore.edit { it[KEY_ONBOARDING_DONE] = completed }
     }
 
+    suspend fun setThemeMode(mode: AppThemeMode) {
+        dataStore.edit { it[KEY_THEME_MODE] = mode.name }
+    }
+
     private companion object {
         val KEY_CAMERA_ID = stringPreferencesKey("selected_camera_id")
         val KEY_LENS_ID = stringPreferencesKey("selected_lens_id")
@@ -212,5 +226,6 @@ class UserPreferencesRepository(
         val KEY_OVERLAY_MODE = stringPreferencesKey("viewfinder_overlay_mode")
         val KEY_SCENE_ASSIST = booleanPreferencesKey("scene_assist_enabled")
         val KEY_ONBOARDING_DONE = booleanPreferencesKey("onboarding_completed")
+        val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
     }
 }

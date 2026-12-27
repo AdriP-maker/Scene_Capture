@@ -227,4 +227,10 @@
     <string name="err_coords_invalid">Latitud entre -90 y 90; longitud entre -180 y 180.</string>
     <string name="ols_remove_sample_cd">Quitar muestra</string>
     <string name="ols_max_samples_note">Máximo 12 muestras</string>
+    <string name="gear_appearance_title">Apariencia</string>
+    <string name="theme_system">Sistema</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="theme_light">Claro</string>
+    <string name="meter_target_iso_auto">ISO objetivo: Auto (regla de pulso)</string>
+    <string name="action_export_short">Exportar</string>
 </resources>

@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -155,6 +157,7 @@ fun ExposureMeterScreen(
     onRequestPermission: () -> Unit,
     thermalBudget: ThermalBudget,
     sessionState: CameraSessionState,
+    fallbackLiveEv100: Double? = null,
     modifier: Modifier = Modifier,
 ) {
     val liveMeta = (sessionState as? CameraSessionState.Open)?.lastFrame
@@ -166,7 +169,7 @@ fun ExposureMeterScreen(
     var showOlsSheet by remember { mutableStateOf(false) }
     var pendingDeleteCal by remember { mutableStateOf<PhoneCalibrationSpec?>(null) }
 
-    val isoOptions = listOf(100, 200, 400, 800, 1600, 3200, 6400, 12800)
+    val isoOptions: List<Int?> = listOf(null, 100, 200, 400, 800, 1600, 3200, 6400, 12800)
     val shutterOptions = listOf(
         1.0 / 2000.0, 1.0 / 1000.0, 1.0 / 500.0, 1.0 / 250.0,
         1.0 / 125.0, 1.0 / 60.0, 1.0 / 30.0, 1.0 / 15.0, 1.0 / 4.0, 1.0,
@@ -185,7 +188,7 @@ fun ExposureMeterScreen(
         preferredId = prefs.selectedCalibrationId,
     )
 
-    val liveEv = liveMeta?.ev100?.takeIf { it.isFinite() }
+    val liveEv = liveMeta?.ev100?.takeIf { it.isFinite() } ?: fallbackLiveEv100
     val rawEv100 = if (useLiveEv && liveEv != null) liveEv else manualEv100
 
     val limits = CameraExposureLimits(
@@ -194,8 +197,9 @@ fun ExposureMeterScreen(
         fastestShutterS = camera.shutter?.mechanicalFastestS ?: 0.00025,
         slowestShutterS = camera.shutter?.slowestS ?: 30.0,
     )
-    val referenceIso = isoOptions[targetIsoIndex].coerceIn(limits.minIso, limits.maxIso)
-    val isoOffsetEv = repository.isoOffsetEvFor(camera.id, referenceIso)
+    val selectedTargetIso = isoOptions[targetIsoIndex.coerceIn(0, isoOptions.lastIndex)]
+    val referenceIso = selectedTargetIso?.coerceIn(limits.minIso, limits.maxIso)
+    val isoOffsetEv = repository.isoOffsetEvFor(camera.id, referenceIso ?: limits.minIso)
 
     val activeEv100 = if (prefs.meterCalibratedMode && activeCalibration != null) {
         LinearCalibrationFit(
@@ -224,6 +228,7 @@ fun ExposureMeterScreen(
         MeterTabMode.APERTURE_PRIORITY -> ExposureMode.AperturePriority(
             aperture = simulatedAperture.coerceIn(minF, maxF),
             targetIso = referenceIso,
+            equivalentFocalMm = eqFocal,
         )
         MeterTabMode.SHUTTER_PRIORITY -> ExposureMode.ShutterPriority(
             shutterSeconds = shutterOptions[targetShutterIndex],
@@ -235,24 +240,36 @@ fun ExposureMeterScreen(
     val rec = ExposureSolver.solve(activeEv100, solverMode, limits)
     val userCalibrations = repository.phoneCalibrations.filter { it.id.startsWith("user.") }
 
-    LazyColumn(
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .statusBarsPadding()
-            .testTag("meter_lazy_list"),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .background(OpticalPalette.CarbonBlack),
     ) {
-        // Cabecera limpia estilo iOS (sin TopAppBar rígido)
-        item(key = "large_title") {
+        // Cabecera fija segura bajo status bar: el contenido nunca se recorta detrás del reloj
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 text = stringResource(R.string.nav_meter),
                 style = MaterialTheme.typography.headlineLarge.copy(fontSize = 30.sp),
                 fontWeight = FontWeight.Bold,
                 color = OpticalPalette.BoneWhite,
-                modifier = Modifier.padding(top = 4.dp),
             )
         }
+        HorizontalDivider(thickness = 0.5.dp, color = OpticalPalette.SubtleBorder)
+
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .testTag("meter_lazy_list"),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
 
         // 2 Sub-pestañas limpias: Luz · Hora Dorada
         item(key = "subtab") {
@@ -352,7 +369,11 @@ fun ExposureMeterScreen(
                     if (mode == MeterTabMode.APERTURE_PRIORITY) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                stringResource(R.string.meter_target_iso_label, referenceIso),
+                                text = if (referenceIso == null) {
+                                    stringResource(R.string.meter_target_iso_auto)
+                                } else {
+                                    stringResource(R.string.meter_target_iso_label, referenceIso)
+                                },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = OpticalPalette.MutedSilver,
                             )
@@ -701,6 +722,7 @@ fun ExposureMeterScreen(
         }
         item(key = "bottom_spacer") {
             Spacer(Modifier.height(12.dp))
+        }
         }
     }
 

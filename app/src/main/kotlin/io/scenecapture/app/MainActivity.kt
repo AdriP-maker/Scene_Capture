@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -42,9 +44,11 @@ import io.scenecapture.app.ui.components.SceneCaptureBottomBar
 import io.scenecapture.app.ui.icons.OpticalIcons
 import io.scenecapture.app.ui.theme.OpticalPalette
 import io.scenecapture.app.ui.theme.SceneCaptureTheme
+import io.scenecapture.camera.hal.CameraSessionState
 import io.scenecapture.camera.hal.selectionKey
 import io.scenecapture.core.catalog.CatalogRepository
 import io.scenecapture.core.catalog.CompatibleLens
+import io.scenecapture.core.data.AppThemeMode
 import io.scenecapture.core.data.UserPreferences
 import kotlinx.coroutines.launch
 
@@ -59,9 +63,7 @@ class MainActivity : ComponentActivity() {
         )
         container = AppContainer(applicationContext)
         setContent {
-            SceneCaptureTheme {
-                SceneCaptureApp(container = container)
-            }
+            SceneCaptureApp(activity = this, container = container)
         }
     }
 
@@ -72,7 +74,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SceneCaptureApp(container: AppContainer) {
+private fun SceneCaptureApp(activity: ComponentActivity, container: AppContainer) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -84,6 +86,14 @@ private fun SceneCaptureApp(container: AppContainer) {
     val sceneAnalysis by container.cameraController.sceneAnalysis.collectAsState()
     val levelReading by container.horizonLevelMonitor.reading.collectAsState()
     val thermalBudget by container.thermalMonitor.budget.collectAsState()
+    var lastKnownLiveEv100 by remember { mutableStateOf<Double?>(null) }
+
+    LaunchedEffect(sessionState) {
+        val latestEv = (sessionState as? CameraSessionState.Open)?.lastFrame?.ev100
+        if (latestEv != null && latestEv.isFinite()) {
+            lastKnownLiveEv100 = latestEv
+        }
+    }
 
     // 3 espacios limpios: 0 = Visor, 1 = Luz y Sol, 2 = Mi Equipo
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -222,135 +232,161 @@ private fun SceneCaptureApp(container: AppContainer) {
         ),
     )
 
-    val currentLoadedPrefs = loadedPrefs
-    if (currentLoadedPrefs == null) {
-        Box(modifier = Modifier.fillMaxSize().background(OpticalPalette.CarbonBlack))
-        return
+    val isDarkTheme = when (prefs.themeMode) {
+        AppThemeMode.DARK -> true
+        AppThemeMode.LIGHT -> false
+        AppThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
-    val showOnboarding = manualGuideOpen || !currentLoadedPrefs.onboardingCompleted
+    val useLightBarChrome = !isDarkTheme && selectedTab != 0
+    SideEffect {
+        val barStyle = if (useLightBarChrome) {
+            SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        }
+        activity.enableEdgeToEdge(
+            statusBarStyle = barStyle,
+            navigationBarStyle = barStyle,
+        )
+    }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Scaffold(
-            containerColor = OpticalPalette.CarbonBlack,
-            bottomBar = {
-                SceneCaptureBottomBar(
-                    items = navItems,
-                    selectedIndex = selectedTab,
-                    onSelect = { selectedTab = it },
-                )
-            },
-        ) { innerPadding ->
-            when (selectedTab) {
-                0 -> LiveFramingScreen(
-                    repository = repository,
-                    compatibleLenses = compatibleLenses,
-                    camera = selectedCamera,
-                    entry = selectedEntry,
-                    focalMm = safeFocalMm,
-                    aperture = safeAperture,
-                    focusDistanceM = safeFocusM,
-                    onFocalChange = { focalMm = it },
-                    onApertureChange = { aperture = it },
-                    onFocusDistanceChange = { focusDistanceM = it },
-                    onCameraSelected = { cam ->
-                        scope.launch { container.preferencesRepository.selectCamera(cam.id) }
-                    },
-                    onLensSelected = { ent ->
-                        scope.launch { container.preferencesRepository.selectLens(ent.lens.id, ent.adapter?.id) }
-                    },
-                    onActivateKit = { camId, lensId, adapterId ->
-                        scope.launch { container.preferencesRepository.setKitSelection(camId, lensId, adapterId) }
-                    },
-                    onCocCriterionChange = { c ->
-                        scope.launch { container.preferencesRepository.setCocCriterion(c) }
-                    },
-                    onOpenSolarSchedule = {
-                        meterSubTab = 1
-                        selectedTab = 1
-                    },
-                    onOpenQuickGuide = { manualGuideOpen = true },
-                    prefs = prefs,
-                    onGuideChange = { g -> scope.launch { container.preferencesRepository.setCompositionGuide(g) } },
-                    onAspectChange = { m -> scope.launch { container.preferencesRepository.setAspectMask(m) } },
-                    onFrameOrientationChange = { o -> scope.launch { container.preferencesRepository.setFrameOrientation(o) } },
-                    onSafeZonesToggle = { e -> scope.launch { container.preferencesRepository.setShowSafeZones(e) } },
-                    onSpotMeteringToggle = { e -> scope.launch { container.preferencesRepository.setSpotMetering(e) } },
-                    onPinLens = { k -> scope.launch { container.preferencesRepository.setPinnedPhysicalLensKey(k) } },
-                    onOverlayModeChange = { m -> scope.launch { container.preferencesRepository.setOverlayMode(m) } },
-                    onSceneAssistToggle = { e -> scope.launch { container.preferencesRepository.setSceneAssistEnabled(e) } },
-                    sceneAnalysis = sceneAnalysis,
-                    report = cameraReport,
-                    hasCameraPermission = hasCameraPermission,
-                    isResumed = isResumed,
-                    onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
-                    sessionState = sessionState,
-                    cameraController = container.cameraController,
-                    levelReading = levelReading,
-                    thermalBudget = thermalBudget,
-                    onResumeFromThermal = { container.thermalMonitor.forceResumeIfCooled() },
-                    modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
-                )
+    SceneCaptureTheme(darkTheme = isDarkTheme) {
+        val currentLoadedPrefs = loadedPrefs
+        if (currentLoadedPrefs == null) {
+            Box(modifier = Modifier.fillMaxSize().background(OpticalPalette.CarbonBlack))
+            return@SceneCaptureTheme
+        }
+        val showOnboarding = manualGuideOpen || !currentLoadedPrefs.onboardingCompleted
 
-                1 -> ExposureMeterScreen(
-                    repository = repository,
-                    catalogStore = container.catalogStore,
-                    camera = selectedCamera,
-                    entry = selectedEntry,
-                    focalMm = safeFocalMm,
-                    simulatedAperture = safeAperture,
-                    spotMetering = prefs.spotMetering,
-                    onSpotMeteringToggle = { e -> scope.launch { container.preferencesRepository.setSpotMetering(e) } },
-                    useLiveEv = meterUseLiveEv,
-                    onUseLiveEvChange = { meterUseLiveEv = it },
-                    subTab = meterSubTab,
-                    onSubTabChange = { meterSubTab = it },
-                    prefs = prefs,
-                    onMeterCalibratedModeChange = { e -> scope.launch { container.preferencesRepository.setMeterCalibratedMode(e) } },
-                    onEvCompensationChange = { ev -> scope.launch { container.preferencesRepository.setEvCompensation(ev) } },
-                    onSelectedCalibrationChange = { id -> scope.launch { container.preferencesRepository.setSelectedCalibrationId(id) } },
-                    onObserverLocationChange = { lat, lon, label ->
-                        scope.launch { container.preferencesRepository.setObserverLocation(lat, lon, label) }
-                    },
-                    cameraReport = cameraReport,
-                    meterLens = meterLens,
-                    hasCameraPermission = hasCameraPermission,
-                    onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
-                    thermalBudget = thermalBudget,
-                    sessionState = sessionState,
-                    modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
-                )
+        Box(modifier = Modifier.fillMaxSize()) {
+            Scaffold(
+                containerColor = OpticalPalette.CarbonBlack,
+                bottomBar = {
+                    SceneCaptureBottomBar(
+                        items = navItems,
+                        selectedIndex = selectedTab,
+                        onSelect = { selectedTab = it },
+                    )
+                },
+            ) { innerPadding ->
+                when (selectedTab) {
+                    0 -> LiveFramingScreen(
+                        repository = repository,
+                        compatibleLenses = compatibleLenses,
+                        camera = selectedCamera,
+                        entry = selectedEntry,
+                        focalMm = safeFocalMm,
+                        aperture = safeAperture,
+                        focusDistanceM = safeFocusM,
+                        onFocalChange = { focalMm = it },
+                        onApertureChange = { aperture = it },
+                        onFocusDistanceChange = { focusDistanceM = it },
+                        onCameraSelected = { cam ->
+                            scope.launch { container.preferencesRepository.selectCamera(cam.id) }
+                        },
+                        onLensSelected = { ent ->
+                            scope.launch { container.preferencesRepository.selectLens(ent.lens.id, ent.adapter?.id) }
+                        },
+                        onActivateKit = { camId, lensId, adapterId ->
+                            scope.launch { container.preferencesRepository.setKitSelection(camId, lensId, adapterId) }
+                        },
+                        onCocCriterionChange = { c ->
+                            scope.launch { container.preferencesRepository.setCocCriterion(c) }
+                        },
+                        onOpenSolarSchedule = {
+                            meterSubTab = 1
+                            selectedTab = 1
+                        },
+                        onOpenQuickGuide = { manualGuideOpen = true },
+                        prefs = prefs,
+                        onGuideChange = { g -> scope.launch { container.preferencesRepository.setCompositionGuide(g) } },
+                        onAspectChange = { m -> scope.launch { container.preferencesRepository.setAspectMask(m) } },
+                        onFrameOrientationChange = { o -> scope.launch { container.preferencesRepository.setFrameOrientation(o) } },
+                        onSafeZonesToggle = { e -> scope.launch { container.preferencesRepository.setShowSafeZones(e) } },
+                        onSpotMeteringToggle = { e -> scope.launch { container.preferencesRepository.setSpotMetering(e) } },
+                        onPinLens = { k -> scope.launch { container.preferencesRepository.setPinnedPhysicalLensKey(k) } },
+                        onOverlayModeChange = { m -> scope.launch { container.preferencesRepository.setOverlayMode(m) } },
+                        onSceneAssistToggle = { e -> scope.launch { container.preferencesRepository.setSceneAssistEnabled(e) } },
+                        sceneAnalysis = sceneAnalysis,
+                        report = cameraReport,
+                        hasCameraPermission = hasCameraPermission,
+                        isResumed = isResumed,
+                        onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                        sessionState = sessionState,
+                        fallbackLiveEv100 = lastKnownLiveEv100,
+                        cameraController = container.cameraController,
+                        levelReading = levelReading,
+                        thermalBudget = thermalBudget,
+                        onResumeFromThermal = { container.thermalMonitor.forceResumeIfCooled() },
+                        modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
+                    )
 
-                2 -> CatalogAndHardwareScreen(
-                    repository = repository,
-                    catalogStore = container.catalogStore,
-                    activeCameraId = prefs.selectedCameraId,
-                    activeLensId = prefs.selectedLensId,
-                    report = cameraReport,
-                    thermalBudget = thermalBudget,
-                    hasCameraPermission = hasCameraPermission,
-                    onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
-                    onRefreshHardware = {
-                        cameraReport = container.lensProber.probeBackLenses()
-                        container.thermalMonitor.refresh()
+                    1 -> ExposureMeterScreen(
+                        repository = repository,
+                        catalogStore = container.catalogStore,
+                        camera = selectedCamera,
+                        entry = selectedEntry,
+                        focalMm = safeFocalMm,
+                        simulatedAperture = safeAperture,
+                        spotMetering = prefs.spotMetering,
+                        onSpotMeteringToggle = { e -> scope.launch { container.preferencesRepository.setSpotMetering(e) } },
+                        useLiveEv = meterUseLiveEv,
+                        onUseLiveEvChange = { meterUseLiveEv = it },
+                        subTab = meterSubTab,
+                        onSubTabChange = { meterSubTab = it },
+                        prefs = prefs,
+                        onMeterCalibratedModeChange = { e -> scope.launch { container.preferencesRepository.setMeterCalibratedMode(e) } },
+                        onEvCompensationChange = { ev -> scope.launch { container.preferencesRepository.setEvCompensation(ev) } },
+                        onSelectedCalibrationChange = { id -> scope.launch { container.preferencesRepository.setSelectedCalibrationId(id) } },
+                        onObserverLocationChange = { lat, lon, label ->
+                            scope.launch { container.preferencesRepository.setObserverLocation(lat, lon, label) }
+                        },
+                        cameraReport = cameraReport,
+                        meterLens = meterLens,
+                        hasCameraPermission = hasCameraPermission,
+                        onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                        thermalBudget = thermalBudget,
+                        sessionState = sessionState,
+                        fallbackLiveEv100 = lastKnownLiveEv100,
+                        modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
+                    )
+
+                    2 -> CatalogAndHardwareScreen(
+                        repository = repository,
+                        catalogStore = container.catalogStore,
+                        activeCameraId = prefs.selectedCameraId,
+                        activeLensId = prefs.selectedLensId,
+                        themeMode = prefs.themeMode,
+                        onThemeModeChange = { mode ->
+                            scope.launch { container.preferencesRepository.setThemeMode(mode) }
+                        },
+                        report = cameraReport,
+                        thermalBudget = thermalBudget,
+                        hasCameraPermission = hasCameraPermission,
+                        onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                        onRefreshHardware = {
+                            cameraReport = container.lensProber.probeBackLenses()
+                            container.thermalMonitor.refresh()
+                        },
+                        onActivateKit = { camId, lensId, adapterId ->
+                            scope.launch {
+                                container.preferencesRepository.setKitSelection(camId, lensId, adapterId)
+                            }
+                            selectedTab = 0
+                        },
+                        modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
+                    )
+                }
+            }
+
+            if (showOnboarding) {
+                WelcomeOnboardingOverlay(
+                    onFinish = {
+                        manualGuideOpen = false
+                        scope.launch { container.preferencesRepository.setOnboardingCompleted(true) }
                     },
-                    onActivateKit = { camId, lensId, adapterId ->
-                        scope.launch {
-                            container.preferencesRepository.setKitSelection(camId, lensId, adapterId)
-                        }
-                        selectedTab = 0
-                    },
-                    modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
                 )
             }
-        }
-
-        if (showOnboarding) {
-            WelcomeOnboardingOverlay(
-                onFinish = {
-                    manualGuideOpen = false
-                    scope.launch { container.preferencesRepository.setOnboardingCompleted(true) }
-                },
-            )
         }
     }
 }

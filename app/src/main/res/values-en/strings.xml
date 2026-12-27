@@ -227,4 +227,10 @@
     <string name="err_coords_invalid">Latitude between -90 and 90; longitude between -180 and 180.</string>
     <string name="ols_remove_sample_cd">Remove sample</string>
     <string name="ols_max_samples_note">Maximum 12 samples</string>
+    <string name="gear_appearance_title">Appearance</string>
+    <string name="theme_system">System</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
+    <string name="meter_target_iso_auto">Target ISO: Auto (handheld rule)</string>
+    <string name="action_export_short">Export</string>
 </resources>

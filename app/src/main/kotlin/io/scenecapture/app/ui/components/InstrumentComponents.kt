@@ -81,7 +81,7 @@ fun appleSwitchColors(): SwitchColors = SwitchDefaults.colors(
     checkedTrackColor = OpticalPalette.LevelGreen,
     checkedBorderColor = Color.Transparent,
     uncheckedThumbColor = Color.White,
-    uncheckedTrackColor = Color(0xFF39393D),
+    uncheckedTrackColor = OpticalPalette.SwitchOffTrack,
     uncheckedBorderColor = Color.Transparent,
 )
 
@@ -92,7 +92,7 @@ fun appleSwitchColors(): SwitchColors = SwitchDefaults.colors(
 fun appleSliderColors(): SliderColors = SliderDefaults.colors(
     thumbColor = Color.White,
     activeTrackColor = OpticalPalette.BoneWhite,
-    inactiveTrackColor = OpticalPalette.MachinedHigh,
+    inactiveTrackColor = OpticalPalette.SwitchOffTrack,
     activeTickColor = Color.Transparent,
     inactiveTickColor = Color.Transparent,
 )
@@ -397,6 +397,11 @@ fun TactileLensDial(
     val currentVal by rememberUpdatedState(clamped)
     val currentOnChange by rememberUpdatedState(onValueChange)
 
+    val isDark = OpticalPalette.IsDark
+    val boneColor = OpticalPalette.BoneWhite
+    val mutedColor = OpticalPalette.MutedSilver
+    val amberColor = OpticalPalette.OpticalAmber
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -409,7 +414,7 @@ fun TactileLensDial(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = OpticalPalette.MutedSilver,
+                color = mutedColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(end = 8.dp),
@@ -418,7 +423,7 @@ fun TactileLensDial(
                 text = ltrIsolate(valueText),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                color = OpticalPalette.OpticalAmber,
+                color = amberColor,
                 maxLines = 1,
                 softWrap = false,
             )
@@ -480,10 +485,10 @@ fun TactileLensDial(
                         val isMajor = i % 6 == 0
                         val distToCursor = abs(tf - fraction)
                         val tickColor = when {
-                            distToCursor < 0.04f -> OpticalPalette.OpticalAmber
-                            tf <= fraction -> Color(0x99F5F5F7)
-                            isMajor -> OpticalPalette.MutedSilver
-                            else -> Color(0x668E8E93)
+                            distToCursor < 0.04f -> amberColor
+                            tf <= fraction -> boneColor.copy(alpha = if (isDark) 0.6f else 0.7f)
+                            isMajor -> mutedColor
+                            else -> mutedColor.copy(alpha = 0.45f)
                         }
                         val tickHalfH = if (isMajor) h * 0.25f else h * 0.13f
                         drawLine(
@@ -496,7 +501,7 @@ fun TactileLensDial(
 
                     // Aguja flotante amarilla de cámara (#FFD60A)
                     drawLine(
-                        color = OpticalPalette.OpticalAmber,
+                        color = amberColor,
                         start = Offset(activeX, h * 0.12f),
                         end = Offset(activeX, h * 0.88f),
                         strokeWidth = 4.2f,
@@ -548,6 +553,11 @@ fun AnalogEvScaleBar(
     val safeEv = if (evOffset.isFinite()) evOffset.coerceIn(-2.0, 2.0) else 0.0
     val activeFraction = ((safeEv + 2.0) / 4.0).toFloat().coerceIn(0f, 1f)
 
+    val zeroColor = OpticalPalette.BoneWhite.copy(alpha = 0.45f)
+    val majorColor = OpticalPalette.MutedSilver
+    val minorColor = OpticalPalette.MutedSilver.copy(alpha = 0.40f)
+    val needleColor = OpticalPalette.OpticalAmber
+
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Canvas(modifier = Modifier.fillMaxWidth().height(22.dp).padding(horizontal = 4.dp)) {
             val w = size.width
@@ -560,9 +570,9 @@ fun AnalogEvScaleBar(
                 val isZero = i == tickCount / 2
                 drawLine(
                     color = when {
-                        isZero -> Color(0x66FFFFFF)
-                        isMajor -> OpticalPalette.MutedSilver
-                        else -> Color(0x558E8E93)
+                        isZero -> zeroColor
+                        isMajor -> majorColor
+                        else -> minorColor
                     },
                     start = Offset(tx, if (isMajor) 2f else h * 0.28f),
                     end = Offset(tx, h - 2f),
@@ -572,7 +582,7 @@ fun AnalogEvScaleBar(
             // Aguja amarilla de compensación EV actual
             val activeX = activeFraction * w
             drawLine(
-                color = OpticalPalette.OpticalAmber,
+                color = needleColor,
                 start = Offset(activeX, 0f),
                 end = Offset(activeX, h),
                 strokeWidth = 4.0f,
@@ -613,6 +623,10 @@ fun HairlineEvCompensationDial(
     val currentOnChange by rememberUpdatedState(onValueChange)
 
     fun snapEv(raw: Float): Float = ((raw * 2f).roundToInt() / 2f).coerceIn(safeStart, safeEnd)
+
+    val majorTick = OpticalPalette.MutedSilver
+    val minorTick = OpticalPalette.MutedSilver.copy(alpha = 0.45f)
+    val needleColor = OpticalPalette.BoneWhite
 
     Box(
         modifier = modifier
@@ -662,16 +676,16 @@ fun HairlineEvCompensationDial(
                 val isMajor = i % 3 == 0
                 val halfH = if (isMajor) h * 0.28f else h * 0.14f
                 drawLine(
-                    color = if (isMajor) OpticalPalette.MutedSilver else Color(0x668E8E93),
+                    color = if (isMajor) majorTick else minorTick,
                     start = Offset(tx, h * 0.5f - halfH),
                     end = Offset(tx, h * 0.5f + halfH),
                     strokeWidth = if (isMajor) 2.0f else 1.2f,
                 )
             }
 
-            // Aguja blanca de alta precisión
+            // Aguja de alta precisión adaptativa (blanca en oscuro, grafito en claro)
             drawLine(
-                color = Color.White,
+                color = needleColor,
                 start = Offset(activeX, h * 0.08f),
                 end = Offset(activeX, h * 0.92f),
                 strokeWidth = 4.2f,
@@ -694,8 +708,11 @@ fun InstrumentSegmentedRow(
     tags: List<String>? = null,
     accentThumb: Boolean = false,
 ) {
+    val isDark = OpticalPalette.IsDark
+    val trackColor = if (isDark) OpticalPalette.AnodizedSurface else OpticalPalette.MachinedElevated
+    val activeAccent = if (isDark) OpticalPalette.OpticalAmber else Color(0xFFFFD60A)
     Surface(
-        color = OpticalPalette.AnodizedSurface,
+        color = trackColor,
         shape = CircleShape,
         border = BorderStroke(0.5.dp, OpticalPalette.CardRim),
         modifier = modifier.fillMaxWidth(),
@@ -708,7 +725,7 @@ fun InstrumentSegmentedRow(
                 val active = idx == selectedIndex
                 val bg by animateColorAsState(
                     targetValue = when {
-                        active && accentThumb -> OpticalPalette.OpticalAmber
+                        active && accentThumb -> activeAccent
                         active -> OpticalPalette.MachinedHigh
                         else -> Color.Transparent
                     },
@@ -738,7 +755,7 @@ fun InstrumentSegmentedRow(
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                             color = when {
-                                active && accentThumb -> OpticalPalette.InkOnIvory
+                                active && accentThumb -> Color(0xFF111113)
                                 active -> OpticalPalette.BoneWhite
                                 else -> OpticalPalette.MutedSilver
                             },
@@ -785,7 +802,7 @@ fun SceneCaptureBottomBar(
         ) {
             items.forEachIndexed { idx, item ->
                 val isSelected = idx == selectedIndex
-                val tint = if (isSelected) OpticalPalette.OpticalAmber else Color(0xFF8E8E93)
+                val tint = if (isSelected) OpticalPalette.OpticalAmber else OpticalPalette.DimEngraving
                 Column(
                     modifier = Modifier
                         .weight(1f)

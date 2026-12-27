@@ -57,6 +57,12 @@ class CameraGlRenderer(
     @Volatile
     private var texHeight: Int = 720
 
+    @Volatile
+    private var cropScaleX: Float = 1f
+
+    @Volatile
+    private var cropScaleY: Float = 1f
+
     private val texMatrix = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
     private var programId = 0
     private var oesTextureId = 0
@@ -64,6 +70,7 @@ class CameraGlRenderer(
     private var cameraSurface: Surface? = null
 
     private var uTexMatrixLoc = -1
+    private var uCropScaleLoc = -1
     private var uModeLoc = -1
     private var uTexSizeLoc = -1
     private var uPeakingLoc = -1
@@ -95,6 +102,11 @@ class CameraGlRenderer(
         surfaceTexture?.setDefaultBufferSize(width, height)
     }
 
+    fun setViewportCrop(scaleX: Float, scaleY: Float) {
+        cropScaleX = scaleX.coerceIn(0.2f, 1f)
+        cropScaleY = scaleY.coerceIn(0.2f, 1f)
+    }
+
     fun setBokehParams(
         blurStrength: Float,
         anamorphicScaleX: Float,
@@ -121,6 +133,7 @@ class CameraGlRenderer(
         GLES30.glDeleteShader(frag)
 
         uTexMatrixLoc = GLES30.glGetUniformLocation(programId, "uTexMatrix")
+        uCropScaleLoc = GLES30.glGetUniformLocation(programId, "uCropScale")
         uModeLoc = GLES30.glGetUniformLocation(programId, "uMode")
         uTexSizeLoc = GLES30.glGetUniformLocation(programId, "uTexSize")
         uPeakingLoc = GLES30.glGetUniformLocation(programId, "uPeakingThreshold")
@@ -166,6 +179,7 @@ class CameraGlRenderer(
         GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTextureId)
         GLES30.glUniform1i(uTextureLoc, 0)
         GLES30.glUniformMatrix4fv(uTexMatrixLoc, 1, false, texMatrix, 0)
+        GLES30.glUniform2f(uCropScaleLoc, cropScaleX, cropScaleY)
         GLES30.glUniform1i(uModeLoc, shaderMode.shaderId)
         GLES30.glUniform2f(uTexSizeLoc, texWidth.toFloat(), texHeight.toFloat())
         GLES30.glUniform1f(uPeakingLoc, peakingThreshold)

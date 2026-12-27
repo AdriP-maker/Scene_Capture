@@ -704,4 +704,36 @@ class SceneCaptureComprehensiveUiTest {
             composeRule.onAllNodesWithText(nonAsciiName).fetchSemanticsNodes().isEmpty()
         }
     }
+
+    @Test
+    fun themeModeSwitchesBetweenLightDarkAndSystemWithoutCrashing() {
+        ensureReadyAndDismissOnboarding()
+        composeRule.onNodeWithText(gearTabLabel()).performClick()
+        composeRule.onNodeWithTag("gear_section_phone").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("theme_mode_light").fetchSemanticsNodes().isNotEmpty()
+        }
+        try {
+            composeRule.onNodeWithTag("gear_lazy_list")
+                .performScrollToNode(hasTestTag("theme_mode_light"))
+            composeRule.onNodeWithTag("theme_mode_light").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText(meterTabLabel()).performClick()
+            composeRule.onNodeWithText("EV100:", substring = true).assertIsDisplayed()
+            composeRule.onNodeWithText(str(R.string.nav_visor)).performClick()
+            composeRule.onNodeWithTag("visor_kit_switcher").assertIsDisplayed()
+
+            composeRule.onNodeWithText(gearTabLabel()).performClick()
+            composeRule.onNodeWithTag("gear_section_phone").performScrollTo().performClick()
+            composeRule.onNodeWithTag("gear_lazy_list")
+                .performScrollToNode(hasTestTag("theme_mode_dark"))
+            composeRule.onNodeWithTag("theme_mode_dark").performClick()
+            composeRule.waitForIdle()
+        } finally {
+            composeRule.onNodeWithTag("gear_lazy_list")
+                .performScrollToNode(hasTestTag("theme_mode_system"))
+            composeRule.onNodeWithTag("theme_mode_system").performClick()
+            composeRule.waitForIdle()
+        }
+    }
 }

@@ -3,6 +3,7 @@ package io.scenecapture.app.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -77,6 +79,7 @@ import io.scenecapture.core.catalog.LensSpec
 import io.scenecapture.core.catalog.MaxAperture
 import io.scenecapture.core.catalog.SourceRef
 import io.scenecapture.core.catalog.UserBundleCodec
+import io.scenecapture.core.data.AppThemeMode
 import io.scenecapture.core.data.UserCatalogStore
 import io.scenecapture.core.thermal.ThermalBudget
 import io.scenecapture.core.thermal.ThermalLevel
@@ -100,6 +103,8 @@ fun CatalogAndHardwareScreen(
     catalogStore: UserCatalogStore,
     activeCameraId: String,
     activeLensId: String,
+    themeMode: AppThemeMode,
+    onThemeModeChange: (AppThemeMode) -> Unit,
     report: DeviceCameraReport,
     thermalBudget: ThermalBudget,
     hasCameraPermission: Boolean,
@@ -197,46 +202,54 @@ fun CatalogAndHardwareScreen(
         }
     }
 
-    LazyColumn(
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .statusBarsPadding()
-            .testTag("gear_lazy_list"),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .background(OpticalPalette.CarbonBlack),
     ) {
-        // Cabecera iOS con título grande + botón circular marfil `+` (fiel a `stitch_v060_gear.png`)
-        item(key = "header") {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.nav_gear),
-                    style = MaterialTheme.typography.headlineLarge.copy(fontSize = 30.sp),
-                    fontWeight = FontWeight.Bold,
-                    color = OpticalPalette.BoneWhite,
-                )
-                if (section != 2) {
-                    Surface(
-                        onClick = { openAddForCurrentContext() },
-                        color = OpticalPalette.WarmIvory,
-                        shape = CircleShape,
-                        modifier = Modifier.size(40.dp).testTag("gear_add_fab"),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = OpticalIcons.Plus,
-                                contentDescription = stringResource(R.string.gear_add_cd),
-                                tint = OpticalPalette.InkOnIvory,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
+        // Cabecera fija segura bajo status bar (título + botón circular '+')
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.nav_gear),
+                style = MaterialTheme.typography.headlineLarge.copy(fontSize = 30.sp),
+                fontWeight = FontWeight.Bold,
+                color = OpticalPalette.BoneWhite,
+            )
+            if (section != 2) {
+                Surface(
+                    onClick = { openAddForCurrentContext() },
+                    color = OpticalPalette.WarmIvory,
+                    shape = CircleShape,
+                    modifier = Modifier.size(40.dp).testTag("gear_add_fab"),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = OpticalIcons.Plus,
+                            contentDescription = stringResource(R.string.gear_add_cd),
+                            tint = OpticalPalette.InkOnIvory,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
             }
         }
+        HorizontalDivider(thickness = 0.5.dp, color = OpticalPalette.SubtleBorder)
+
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .testTag("gear_lazy_list"),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
 
         item(key = "section_tabs") {
             InstrumentSegmentedRow(
@@ -544,6 +557,37 @@ fun CatalogAndHardwareScreen(
             }
 
             else -> {
+                item(key = "appearance_card") {
+                    Surface(
+                        color = OpticalPalette.AnodizedSurface,
+                        shape = RoundedCornerShape(24.dp),
+                        border = BorderStroke(0.5.dp, OpticalPalette.CardRim),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                stringResource(R.string.gear_appearance_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = OpticalPalette.BoneWhite,
+                            )
+                            InstrumentSegmentedRow(
+                                options = listOf(
+                                    stringResource(R.string.theme_system),
+                                    stringResource(R.string.theme_dark),
+                                    stringResource(R.string.theme_light),
+                                ),
+                                selectedIndex = themeMode.ordinal,
+                                onSelect = { onThemeModeChange(AppThemeMode.entries[it]) },
+                                tags = listOf("theme_mode_system", "theme_mode_dark", "theme_mode_light"),
+                            )
+                        }
+                    }
+                }
+
                 item(key = "backup_card") {
                     Surface(
                         color = OpticalPalette.AnodizedSurface,
@@ -562,7 +606,7 @@ fun CatalogAndHardwareScreen(
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                 AppleSecondaryButton(
-                                    text = stringResource(R.string.action_export_backup),
+                                    text = stringResource(R.string.action_export_short),
                                     leadingIcon = OpticalIcons.ExportUpload,
                                     onClick = { exportLauncher.launch("scene-capture-backup.scbundle.json") },
                                     modifier = Modifier.weight(1f),
@@ -615,6 +659,7 @@ fun CatalogAndHardwareScreen(
                     )
                 }
             }
+        }
         }
     }
 
@@ -704,11 +749,13 @@ private fun readBoundedUtf8(
     }
 }
 
+private val APERTURE_IN_NAME_REGEX = Regex("f/?\\d", RegexOption.IGNORE_CASE)
+
 private fun compactGearLensName(lens: LensSpec): String {
     val fMin = lens.maxAperture.maxFNumberAt(lens.focalLengthMm.min)
     val fMax = lens.maxAperture.maxFNumberAt(lens.focalLengthMm.max)
     val fLbl = if (fMin == fMax) "f/${fmt(fMin, 1)}" else "f/${fmt(fMin, 1)}-${fmt(fMax, 1)}"
-    return if (lens.model.contains("f/", ignoreCase = true)) lens.model else "${lens.model} $fLbl"
+    return if (APERTURE_IN_NAME_REGEX.containsMatchIn(lens.model)) lens.model else "${lens.model} $fLbl"
 }
 
 @Composable

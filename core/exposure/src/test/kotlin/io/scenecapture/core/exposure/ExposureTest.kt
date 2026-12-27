@@ -61,4 +61,45 @@ class ExposureTest {
         assertEquals(5, fit.sampleCount)
         assertEquals(0.98 * 10.0 - 0.30 + 0.15, fit.apply(10.0, cameraIsoOffsetEv = 0.15), 1e-6)
     }
+
+    @Test
+    fun `aperturePriority con targetIso null usa Auto-ISO con regla de pulso`() {
+        val limits = CameraExposureLimits(
+            minIso = 100,
+            maxIso = 12800,
+            fastestShutterS = 0.00025,
+            slowestShutterS = 30.0,
+        )
+
+        val bright = ExposureSolver.solve(
+            ev100 = 14.0,
+            mode = ExposureMode.AperturePriority(aperture = 4.5, targetIso = null, equivalentFocalMm = 29.0),
+            limits = limits,
+        )
+        assertEquals(100, bright.iso)
+        assertTrue(bright.shutterSeconds <= 1.0 / 250.0)
+
+        val indoor = ExposureSolver.solve(
+            ev100 = 4.5,
+            mode = ExposureMode.AperturePriority(aperture = 4.5, targetIso = null, equivalentFocalMm = 29.0),
+            limits = limits,
+        )
+        assertTrue("Expected ISO > 100 indoors, got ${indoor.iso}", indoor.iso > 100)
+        assertTrue("Expected handheld shutter <= 1/25 s, got ${indoor.shutterSeconds}", indoor.shutterSeconds <= 1.0 / 25.0)
+
+        val tele = ExposureSolver.solve(
+            ev100 = 5.5,
+            mode = ExposureMode.AperturePriority(aperture = 1.8, targetIso = null, equivalentFocalMm = 81.0),
+            limits = limits,
+        )
+        assertTrue("Expected telephoto shutter <= 1/60 s, got ${tele.shutterSeconds}", tele.shutterSeconds <= 1.0 / 60.0)
+
+        val extremeDark = ExposureSolver.solve(
+            ev100 = -2.0,
+            mode = ExposureMode.AperturePriority(aperture = 4.5, targetIso = null, equivalentFocalMm = 29.0),
+            limits = limits,
+        )
+        assertEquals(12800, extremeDark.iso)
+        assertTrue(extremeDark.shutterSeconds > 1.0 / 30.0)
+    }
 }

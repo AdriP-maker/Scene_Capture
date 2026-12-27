@@ -4,8 +4,6 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import android.view.Surface
-import android.view.SurfaceHolder
-import android.view.SurfaceView
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -53,6 +51,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -84,6 +83,8 @@ import io.scenecapture.app.ui.components.LensParameterCapsule
 import io.scenecapture.app.ui.components.TactileLensDial
 import io.scenecapture.app.ui.components.appleSwitchColors
 import io.scenecapture.app.ui.icons.OpticalIcons
+import io.scenecapture.app.ui.theme.DarkOpticalColors
+import io.scenecapture.app.ui.theme.LocalOpticalColors
 import io.scenecapture.app.ui.theme.OpticalPalette
 import io.scenecapture.camera.hal.Camera2SessionController
 import io.scenecapture.camera.hal.CameraSessionState
@@ -105,6 +106,7 @@ import io.scenecapture.core.data.ViewfinderOverlayMode
 import io.scenecapture.core.exposure.CameraExposureLimits
 import io.scenecapture.core.exposure.ExposureMode
 import io.scenecapture.core.exposure.ExposureSolver
+import io.scenecapture.core.exposure.LinearCalibrationFit
 import io.scenecapture.core.optics.BokehPhysics
 import io.scenecapture.core.optics.CircleOfConfusion
 import io.scenecapture.core.optics.CocCriterion
@@ -125,6 +127,8 @@ import io.scenecapture.render.gl.GlCameraPreviewView
 import io.scenecapture.render.gl.ViewfinderShaderMode
 import java.time.Instant
 import kotlin.math.abs
+import kotlin.math.atan
+import kotlin.math.tan
 
 private enum class ActiveVisorDial { NONE, FOCAL, APERTURE, FOCUS }
 
@@ -162,6 +166,7 @@ fun LiveFramingScreen(
     isResumed: Boolean,
     onRequestPermission: () -> Unit,
     sessionState: CameraSessionState,
+    fallbackLiveEv100: Double? = null,
     cameraController: Camera2SessionController,
     levelReading: LevelReading,
     thermalBudget: ThermalBudget,
@@ -324,12 +329,6 @@ fun LiveFramingScreen(
     val hwScreenHfov = if (swapsHwAxes) streamVfov else streamHfov
     val hwScreenVfov = if (swapsHwAxes) streamHfov else streamVfov
 
-    val mapping = FrameMapping.mapSimulatedToHardwareFov(
-        simulatedHfovDeg = simScreenHfov,
-        simulatedVfovDeg = simScreenVfov,
-        hardwareHfovDeg = hwScreenHfov,
-        hardwareVfovDeg = hwScreenVfov,
-    )
     val lockIntact = liveMeta?.lensLockIntact ?: true
 
     val limits = CameraExposureLimits(
@@ -338,10 +337,37 @@ fun LiveFramingScreen(
         fastestShutterS = camera.shutter?.mechanicalFastestS ?: 0.00025,
         slowestShutterS = camera.shutter?.slowestS ?: 30.0,
     )
-    val quickRec = liveMeta?.ev100?.let { ev ->
+    val probeFocalMm = selectedLensInfo?.lens?.primaryFocalMm?.toDouble()?.takeIf { it.isFinite() && it > 0.0 } ?: 5.4
+    val probeSensorW = selectedLensInfo?.lens?.activeSensorWidthMm?.toDouble()?.takeIf { it.isFinite() && it > 0.0 } ?: 8.16
+    val probeSensorH = selectedLensInfo?.lens?.activeSensorHeightMm?.toDouble()?.takeIf { it.isFinite() && it > 0.0 } ?: 6.12
+    val activeCal = repository.findMatchingCalibration(
+        manufacturer = report.manufacturer,
+        model = report.model,
+        focalMm = probeFocalMm,
+        sensorWidthMm = probeSensorW,
+        sensorHeightMm = probeSensorH,
+        preferredId = prefs.selectedCalibrationId,
+    )
+    val rawLiveEv = liveMeta?.ev100?.takeIf { it.isFinite() } ?: fallbackLiveEv100
+    val quickRec = rawLiveEv?.let { rawEv ->
+        val isoOffset = repository.isoOffsetEvFor(camera.id, limits.minIso)
+        val adjustedEv = if (prefs.meterCalibratedMode && activeCal != null) {
+            LinearCalibrationFit(
+                slope = activeCal.meter.slope,
+                interceptEv = activeCal.meter.interceptEv,
+                rSquared = activeCal.meter.rSquared,
+                sampleCount = activeCal.meter.samples,
+            ).apply(rawEv, cameraIsoOffsetEv = isoOffset) + prefs.evCompensation
+        } else {
+            rawEv + prefs.evCompensation
+        }
         ExposureSolver.solve(
-            ev100 = ev,
-            mode = ExposureMode.AperturePriority(aperture = aperture, targetIso = limits.minIso),
+            ev100 = adjustedEv,
+            mode = ExposureMode.AperturePriority(
+                aperture = aperture,
+                targetIso = null,
+                equivalentFocalMm = eqFocal35,
+            ),
             limits = limits,
         )
     }
@@ -371,76 +397,66 @@ fun LiveFramingScreen(
         ),
     ) + fadeOut()
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize().background(OpticalPalette.CarbonBlack)) {
-        val containerAspect = maxWidth / maxHeight.coerceAtLeast(1.dp)
-        val matchHeightFirst = containerAspect > uprightAspect
-        val hudMaxHeight = when {
-            toolsTrayOpen -> maxHeight * 0.62f
-            configuration.fontScale >= 1.5f -> maxHeight * 0.50f
-            else -> maxHeight * 0.42f
-        }
+    // El visor de cámara siempre conserva paleta oscura estilo Apple Camera / Halide
+    CompositionLocalProvider(LocalOpticalColors provides DarkOpticalColors) {
+        BoxWithConstraints(modifier = modifier.fillMaxSize().background(OpticalPalette.CarbonBlack)) {
+            val containerAspect = maxWidth / maxHeight.coerceAtLeast(1.dp)
+            val cropScaleX = if (containerAspect < uprightAspect) {
+                (containerAspect / uprightAspect).coerceIn(0.25f, 1f)
+            } else {
+                1f
+            }
+            val cropScaleY = if (containerAspect > uprightAspect) {
+                (uprightAspect / containerAspect).coerceIn(0.25f, 1f)
+            } else {
+                1f
+            }
+            val croppedHfov = 2.0 * Math.toDegrees(atan(tan(Math.toRadians(hwScreenHfov / 2.0)) * cropScaleX))
+            val croppedVfov = 2.0 * Math.toDegrees(atan(tan(Math.toRadians(hwScreenVfov / 2.0)) * cropScaleY))
+            val fitsFullBleed = (simScreenHfov <= croppedHfov && simScreenVfov <= croppedVfov) ||
+                (simScreenHfov > hwScreenHfov || simScreenVfov > hwScreenVfov)
+            val activeHwHfov = if (fitsFullBleed) croppedHfov else hwScreenHfov
+            val activeHwVfov = if (fitsFullBleed) croppedVfov else hwScreenVfov
+            val mapping = FrameMapping.mapSimulatedToHardwareFov(
+                simulatedHfovDeg = simScreenHfov,
+                simulatedVfovDeg = simScreenVfov,
+                hardwareHfovDeg = activeHwHfov,
+                hardwareVfovDeg = activeHwVfov,
+            )
+            val matchHeightFirst = containerAspect > uprightAspect
+            val hudMaxHeight = when {
+                toolsTrayOpen -> maxHeight * 0.62f
+                configuration.fontScale >= 1.5f -> maxHeight * 0.50f
+                else -> maxHeight * 0.42f
+            }
 
-        // 1. Viewport óptico a pantalla completa con relación 1:1 sin estiramiento
-        Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .aspectRatio(uprightAspect, matchHeightConstraintsFirst = matchHeightFirst)
-                .pointerInput(effectiveOverlayMode) {
-                    if (effectiveOverlayMode == ViewfinderOverlayMode.BOKEH_PREVIEW) {
-                        detectTapGestures { offset ->
-                            val w = size.width.toFloat().coerceAtLeast(1f)
-                            val h = size.height.toFloat().coerceAtLeast(1f)
-                            tapFocusNorm = Offset(
-                                x = (offset.x / w).coerceIn(0.05f, 0.95f),
-                                y = (offset.y / h).coerceIn(0.05f, 0.95f),
-                            )
-                        }
-                    }
-                },
-        ) {
-            if (hasCameraPermission && selectedLensInfo != null && !thermalBudget.pauseCamera) {
-                if (effectiveOverlayMode == ViewfinderOverlayMode.OFF) {
-                    var holderRef by remember { mutableStateOf<SurfaceHolder?>(null) }
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize(),
-                        factory = { ctx ->
-                            SurfaceView(ctx).apply {
-                                holder.addCallback(
-                                    object : SurfaceHolder.Callback {
-                                        override fun surfaceCreated(holder: SurfaceHolder) {
-                                            holderRef = holder
-                                            cameraController.attachSurface(holder)
-                                        }
-
-                                        override fun surfaceChanged(
-                                            holder: SurfaceHolder,
-                                            format: Int,
-                                            width: Int,
-                                            height: Int,
-                                        ) = Unit
-
-                                        override fun surfaceDestroyed(holder: SurfaceHolder) {
-                                            if (holderRef === holder) {
-                                                holderRef = null
-                                                cameraController.detachSurface(holder)
-                                            }
-                                        }
-                                    }
+            // 1. Viewport óptico edge-to-edge (sin franjas negras cuando el encuadre cabe tras center-crop)
+            val viewportModifier = if (fitsFullBleed) {
+                Modifier.fillMaxSize()
+            } else {
+                Modifier
+                    .align(Alignment.Center)
+                    .aspectRatio(uprightAspect, matchHeightConstraintsFirst = matchHeightFirst)
+            }
+            Box(
+                modifier = viewportModifier
+                    .pointerInput(effectiveOverlayMode) {
+                        if (effectiveOverlayMode == ViewfinderOverlayMode.BOKEH_PREVIEW) {
+                            detectTapGestures { offset ->
+                                val w = size.width.toFloat().coerceAtLeast(1f)
+                                val h = size.height.toFloat().coerceAtLeast(1f)
+                                tapFocusNorm = Offset(
+                                    x = (offset.x / w).coerceIn(0.05f, 0.95f),
+                                    y = (offset.y / h).coerceIn(0.05f, 0.95f),
                                 )
                             }
-                        },
-                    )
-                    DisposableEffect(Unit) {
-                        onDispose {
-                            val current = holderRef
-                            holderRef = null
-                            if (current != null) {
-                                cameraController.detachSurface(current)
-                            }
                         }
-                    }
-                } else {
+                    },
+            ) {
+                if (hasCameraPermission && selectedLensInfo != null && !thermalBudget.pauseCamera) {
                     val shaderMode = effectiveOverlayMode.toShaderMode()
+                    val activeCropX = if (fitsFullBleed) cropScaleX else 1f
+                    val activeCropY = if (fitsFullBleed) cropScaleY else 1f
                     var glSurfaceRef by remember { mutableStateOf<Surface?>(null) }
                     var glViewRef by remember { mutableStateOf<GlCameraPreviewView?>(null) }
                     AndroidView(
@@ -454,6 +470,7 @@ fun LiveFramingScreen(
                                 }
                             }
                             view.setShaderMode(shaderMode)
+                            view.setViewportCrop(activeCropX, activeCropY)
                             view.setBokehParams(
                                 blurStrength = bokehParams.blurStrength,
                                 anamorphicScaleX = bokehParams.anamorphicScaleX,
@@ -467,6 +484,7 @@ fun LiveFramingScreen(
                         },
                         update = { view ->
                             view.setShaderMode(shaderMode)
+                            view.setViewportCrop(activeCropX, activeCropY)
                             view.setBokehParams(
                                 blurStrength = bokehParams.blurStrength,
                                 anamorphicScaleX = bokehParams.anamorphicScaleX,
@@ -489,7 +507,6 @@ fun LiveFramingScreen(
                         }
                     }
                 }
-            }
 
             FramingOverlayCanvas(
                 mapping = mapping,
@@ -798,14 +815,15 @@ fun LiveFramingScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalAlignment = Alignment.Top,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(end = 10.dp),
                     ) {
                         Surface(
                             color = OpticalPalette.LevelGreen,
                             shape = CircleShape,
                             // unslop-anything-ignore status-dot -- live in-focus indicator paired with 'Nítido:' text label
-                            modifier = Modifier.size(7.dp),
+                            modifier = Modifier.padding(top = 5.dp).size(7.dp),
                         ) {}
                         Text(
                             text = stringResource(
@@ -1134,6 +1152,7 @@ fun LiveFramingScreen(
                 }
             }
         }
+        }
     }
 
     // Hoja deslizable: Cambio rápido de Kit / Cámara / Lente (sin bordes, lista virtualizada)
@@ -1348,6 +1367,9 @@ private fun FramingOverlayCanvas(
     bokehFocusTarget: Offset?,
     modifier: Modifier = Modifier,
 ) {
+    val alertRedColor = OpticalPalette.AlertRed
+    val opticalAmberColor = OpticalPalette.OpticalAmber
+    val levelGreenColor = OpticalPalette.LevelGreen
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -1370,8 +1392,8 @@ private fun FramingOverlayCanvas(
 
         val borderColor = when {
             !lockIntact -> Color(0xFFFFB74D)
-            exceeded -> OpticalPalette.AlertRed
-            else -> OpticalPalette.OpticalAmber
+            exceeded -> alertRedColor
+            else -> opticalAmberColor
         }
         val stroke = if (exceeded) {
             Stroke(width = 2.6f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f), 0f))
@@ -1478,18 +1500,18 @@ private fun FramingOverlayCanvas(
             val cy = bokehFocusTarget.y * h
             val radius = minOf(w, h) * 0.065f
             drawCircle(
-                color = OpticalPalette.OpticalAmber,
+                color = opticalAmberColor,
                 radius = radius,
                 center = Offset(cx, cy),
                 style = Stroke(width = 3f),
             )
-            drawLine(OpticalPalette.OpticalAmber, Offset(cx - 10f, cy), Offset(cx + 10f, cy), 2f)
-            drawLine(OpticalPalette.OpticalAmber, Offset(cx, cy - 10f), Offset(cx, cy + 10f), 2f)
+            drawLine(opticalAmberColor, Offset(cx - 10f, cy), Offset(cx + 10f, cy), 2f)
+            drawLine(opticalAmberColor, Offset(cx, cy - 10f), Offset(cx, cy + 10f), 2f)
         }
 
         if (showHorizonLevel && levelReading.available) {
             val isFlat = abs(levelReading.rollDeg) <= 0.5f
-            val levelColor = if (isFlat) OpticalPalette.LevelGreen else Color(0xAAFFFFFF)
+            val levelColor = if (isFlat) levelGreenColor else Color(0xAAFFFFFF)
             val cx = w / 2f
             val cy = h / 2f
             val halfSpan = minOf(w, h) * 0.14f
@@ -1498,7 +1520,7 @@ private fun FramingOverlayCanvas(
                 drawLine(levelColor, Offset(cx + 18f, cy), Offset(cx + halfSpan, cy), 2.2f)
             }
             if (isFlat) {
-                drawCircle(OpticalPalette.LevelGreen, radius = 5f, center = Offset(cx, cy))
+                drawCircle(levelGreenColor, radius = 5f, center = Offset(cx, cy))
             }
         }
     }
@@ -1595,6 +1617,9 @@ private fun MiniHistogramCanvas(
     histogram: IntArray,
     modifier: Modifier = Modifier,
 ) {
+    val alertRedColor = OpticalPalette.AlertRed
+    val cyanColor = OpticalPalette.PrecisionCyan
+    val amberColor = OpticalPalette.OpticalAmber.copy(alpha = 0.85f)
     Canvas(modifier = modifier) {
         val bins = histogram.size.coerceAtLeast(1)
         val barW = size.width / bins.toFloat()
@@ -1602,9 +1627,9 @@ private fun MiniHistogramCanvas(
             val norm = (value / 100f).coerceIn(0f, 1f)
             val barH = norm * size.height
             val color = when {
-                idx >= bins - 2 && norm > 0.08f -> OpticalPalette.AlertRed
-                idx <= 1 && norm > 0.12f -> OpticalPalette.PrecisionCyan
-                else -> OpticalPalette.OpticalAmber.copy(alpha = 0.85f)
+                idx >= bins - 2 && norm > 0.08f -> alertRedColor
+                idx <= 1 && norm > 0.12f -> cyanColor
+                else -> amberColor
             }
             drawRect(
                 color = color,

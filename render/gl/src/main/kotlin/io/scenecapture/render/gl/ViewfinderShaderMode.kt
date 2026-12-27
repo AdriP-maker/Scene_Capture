@@ -23,11 +23,13 @@ object ViewfinderShaderSources {
         layout(location = 0) in vec2 aPosition;
         layout(location = 1) in vec2 aTexCoord;
         uniform mat4 uTexMatrix;
+        uniform vec2 uCropScale;
         out vec2 vTexCoord;
         out vec2 vScreenCoord;
         void main() {
             gl_Position = vec4(aPosition, 0.0, 1.0);
-            vec4 transformed = uTexMatrix * vec4(aTexCoord, 0.0, 1.0);
+            vec2 croppedUv = (aTexCoord - vec2(0.5)) * uCropScale + vec2(0.5);
+            vec4 transformed = uTexMatrix * vec4(croppedUv, 0.0, 1.0);
             vTexCoord = transformed.xy;
             vScreenCoord = vec2(aTexCoord.x, 1.0 - aTexCoord.y);
         }

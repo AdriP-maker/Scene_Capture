@@ -217,8 +217,15 @@ private fun OnboardingDiagramCanvas(
     step: Int,
     modifier: Modifier = Modifier,
 ) {
+    val bodyFill = OpticalPalette.MachinedHigh
+    val hairlineColor = OpticalPalette.HairlineBorder
+    val amberColor = OpticalPalette.OpticalAmber
+    val amberContainerColor = OpticalPalette.AmberContainer.copy(alpha = 0.55f)
+    val cyanColor = OpticalPalette.PrecisionCyan
+    val greenColor = OpticalPalette.LevelGreen
+    val mutedColor = OpticalPalette.MutedSilver
     Surface(
-        color = Color(0xFF111113),
+        color = if (OpticalPalette.IsDark) Color(0xFF111113) else OpticalPalette.LensChipBg,
         shape = RoundedCornerShape(20.dp),
         modifier = modifier,
     ) {
@@ -233,13 +240,13 @@ private fun OnboardingDiagramCanvas(
                     val bx = (w - bodyW) / 2f
                     val by = (h - bodyH) / 2f
                     drawRoundRect(
-                        color = OpticalPalette.MachinedHigh,
+                        color = bodyFill,
                         topLeft = Offset(bx, by),
                         size = Size(bodyW, bodyH),
                         cornerRadius = CornerRadius(14f, 14f),
                     )
                     drawRoundRect(
-                        color = OpticalPalette.HairlineBorder,
+                        color = hairlineColor,
                         topLeft = Offset(bx, by),
                         size = Size(bodyW, bodyH),
                         cornerRadius = CornerRadius(14f, 14f),
@@ -248,13 +255,13 @@ private fun OnboardingDiagramCanvas(
                     val cx = w / 2f
                     val cy = h / 2f
                     drawCircle(
-                        color = OpticalPalette.OpticalAmber,
+                        color = amberColor,
                         radius = minOf(bodyW, bodyH) * 0.34f,
                         center = Offset(cx, cy),
                         style = Stroke(width = 3f),
                     )
                     drawRect(
-                        color = OpticalPalette.PrecisionCyan,
+                        color = cyanColor,
                         topLeft = Offset(cx - bodyW * 0.14f, cy - bodyH * 0.14f),
                         size = Size(bodyW * 0.28f, bodyH * 0.28f),
                         style = Stroke(width = 2f),
@@ -264,7 +271,7 @@ private fun OnboardingDiagramCanvas(
                 1 -> {
                     // Diagrama geométrico: campo amplio del teléfono vs marco ámbar exacto de la cámara
                     drawRoundRect(
-                        color = OpticalPalette.HairlineBorder,
+                        color = hairlineColor,
                         topLeft = Offset(w * 0.08f, h * 0.08f),
                         size = Size(w * 0.84f, h * 0.84f),
                         cornerRadius = CornerRadius(12f, 12f),
@@ -278,19 +285,19 @@ private fun OnboardingDiagramCanvas(
                     val fl = (w - fw) / 2f
                     val ft = (h - fh) / 2f
                     drawRect(
-                        color = OpticalPalette.AmberContainer.copy(alpha = 0.55f),
+                        color = amberContainerColor,
                         topLeft = Offset(fl, ft),
                         size = Size(fw, fh),
                     )
                     drawRect(
-                        color = OpticalPalette.OpticalAmber,
+                        color = amberColor,
                         topLeft = Offset(fl, ft),
                         size = Size(fw, fh),
                         style = Stroke(width = 3.5f),
                     )
                     // Tercios internos
-                    drawLine(OpticalPalette.OpticalAmber.copy(alpha = 0.45f), Offset(fl + fw / 3f, ft), Offset(fl + fw / 3f, ft + fh), 1.5f)
-                    drawLine(OpticalPalette.OpticalAmber.copy(alpha = 0.45f), Offset(fl + fw * 2f / 3f, ft), Offset(fl + fw * 2f / 3f, ft + fh), 1.5f)
+                    drawLine(amberColor.copy(alpha = 0.45f), Offset(fl + fw / 3f, ft), Offset(fl + fw / 3f, ft + fh), 1.5f)
+                    drawLine(amberColor.copy(alpha = 0.45f), Offset(fl + fw * 2f / 3f, ft), Offset(fl + fw * 2f / 3f, ft + fh), 1.5f)
                 }
 
                 else -> {
@@ -300,13 +307,13 @@ private fun OnboardingDiagramCanvas(
                     val rightX = w * 0.90f
                     val span = rightX - leftX
                     drawLine(
-                        color = OpticalPalette.HairlineBorder,
+                        color = hairlineColor,
                         start = Offset(leftX, h * 0.28f),
                         end = Offset(rightX, h * 0.28f),
                         strokeWidth = 6f,
                     )
                     drawLine(
-                        color = OpticalPalette.LevelGreen,
+                        color = greenColor,
                         start = Offset(leftX + span * 0.22f, h * 0.28f),
                         end = Offset(leftX + span * 0.68f, h * 0.28f),
                         strokeWidth = 8f,
@@ -316,7 +323,7 @@ private fun OnboardingDiagramCanvas(
                         val major = i % 4 == 0
                         val th = if (major) 18f else 10f
                         drawLine(
-                            color = if (i == 7) OpticalPalette.OpticalAmber else OpticalPalette.MutedSilver,
+                            color = if (i == 7) amberColor else mutedColor,
                             start = Offset(tx, midY - th),
                             end = Offset(tx, midY + th),
                             strokeWidth = if (i == 7) 4f else 2f,

@@ -66,6 +66,11 @@ class GlCameraPreviewView(
         renderer.updateBufferSize(width, height)
     }
 
+    fun setViewportCrop(scaleX: Float, scaleY: Float) {
+        renderer.setViewportCrop(scaleX, scaleY)
+        requestRender()
+    }
+
     fun release() {
         if (released) return
         released = true

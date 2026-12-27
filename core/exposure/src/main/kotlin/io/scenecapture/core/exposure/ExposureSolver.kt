@@ -16,7 +16,11 @@ data class CameraExposureLimits(
 
 /** Modo de resolución del triángulo de exposición. */
 sealed interface ExposureMode {
-    data class AperturePriority(val aperture: Double, val targetIso: Int? = null) : ExposureMode
+    data class AperturePriority(
+        val aperture: Double,
+        val targetIso: Int? = null,
+        val equivalentFocalMm: Double? = null,
+    ) : ExposureMode
     data class ShutterPriority(val shutterSeconds: Double, val minAperture: Double, val maxAperture: Double) : ExposureMode
     data class ProgramAuto(
         val minAperture: Double,
@@ -78,11 +82,30 @@ object ExposureSolver {
 
         return when (mode) {
             is ExposureMode.AperturePriority -> {
-                val iso = mode.targetIso?.let { nearestLog(it.toDouble(), isoPool.map(Int::toDouble)).toInt() }
-                    ?: isoPool.first()
-                val rawShutter = (mode.aperture * mode.aperture) / 2.0.pow(Ev.evAtIso(ev100, iso))
-                val shutter = nearestLog(rawShutter, shutterPool)
-                buildResult(ev100, mode.aperture, shutter, iso)
+                if (mode.targetIso != null) {
+                    val iso = nearestLog(mode.targetIso.toDouble(), isoPool.map(Int::toDouble)).toInt()
+                    val rawShutter = (mode.aperture * mode.aperture) / 2.0.pow(Ev.evAtIso(ev100, iso))
+                    val shutter = nearestLog(rawShutter, shutterPool)
+                    buildResult(ev100, mode.aperture, shutter, iso)
+                } else {
+                    // Auto-ISO: respeta la regla de pulso (1 / eqFocal) subiendo ISO en poca luz.
+                    val minSafeShutter = nearestLog(1.0 / max(30.0, mode.equivalentFocalMm ?: 30.0), shutterPool)
+                    val baseIso = isoPool.first()
+                    val shutterAtBase = (mode.aperture * mode.aperture) / 2.0.pow(Ev.evAtIso(ev100, baseIso))
+                    if (shutterAtBase <= minSafeShutter) {
+                        val clampedShutter = nearestLog(shutterAtBase, shutterPool)
+                        buildResult(ev100, mode.aperture, clampedShutter, baseIso)
+                    } else {
+                        val rawIso = 100.0 * ((mode.aperture * mode.aperture) / minSafeShutter) / 2.0.pow(ev100)
+                        val iso = nearestLog(rawIso, isoPool.map(Int::toDouble)).toInt()
+                        val finalShutter = if (rawIso > isoPool.last()) {
+                            nearestLog((mode.aperture * mode.aperture) / 2.0.pow(Ev.evAtIso(ev100, iso)), shutterPool)
+                        } else {
+                            minSafeShutter
+                        }
+                        buildResult(ev100, mode.aperture, finalShutter, iso)
+                    }
+                }
             }
 
             is ExposureMode.ShutterPriority -> {
